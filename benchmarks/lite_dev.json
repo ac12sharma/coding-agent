@@ -1,0 +1,6 @@
+{
+  "dataset": "princeton-nlp/SWE-bench_Lite",
+  "split": "test",
+  "seed": 0,
+  "instance_ids": []
+}

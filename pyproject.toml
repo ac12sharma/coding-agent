@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codeagent"
+version = "0.0.1"
+description = "A $0 autonomous coding agent that resolves GitHub issues on a local open model, with repo-aware retrieval, a distributed best-of-N orchestrator, and a rigorous eval harness."
+requires-python = ">=3.11"
+readme = "README.md"
+dependencies = []  # Phase 0 runtime is stdlib-only
+
+[project.optional-dependencies]
+swebench = ["datasets>=2.19"]      # SWE-bench Lite loading
+anthropic = ["anthropic>=0.40"]    # the one-line frontier-model swap
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+codeagent = "codeagent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

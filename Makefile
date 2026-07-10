@@ -1,0 +1,40 @@
+PY ?= python3
+# Run modules via src/ on the path. This is the reliable path on Python 3.14, whose
+# hidden-.pth security change makes setuptools editable installs (and thus the `codeagent`
+# console script) silently no-op. On py3.11/3.12, `pip install -e .` + `codeagent ...` also work.
+RUN := PYTHONPATH=src $(PY)
+.DEFAULT_GOAL := help
+
+help:  ## show targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
+
+install:  ## editable install (console script; works on py3.11/3.12)
+	$(PY) -m pip install -e .
+
+dev:  ## install dev tools (pytest, ruff)
+	$(PY) -m pip install -e '.[dev]'
+
+swebench:  ## install SWE-bench loading extra (datasets) — needs a py3.11/3.12 env
+	$(PY) -m pip install -e '.[swebench]'
+
+test:  ## run unit tests
+	$(RUN) -m pytest -q
+
+demo:  ## prove the sandbox contract (Docker; use RUNNER=local to skip Docker)
+	$(RUN) -m codeagent sandbox demo $(if $(RUNNER),--runner $(RUNNER),)
+
+run:  ## run the CLI, e.g. make run ARGS="config"
+	$(RUN) -m codeagent $(ARGS)
+
+build-sandbox:  ## build the base sandbox image
+	docker build -f Dockerfile.sandbox -t codeagent-sandbox:latest .
+
+bench-select:  ## sample a SWE-bench Lite dev subset (N=25)
+	$(RUN) -m codeagent bench select --n $(or $(N),25)
+
+lint:  ## ruff check
+	$(PY) -m ruff check src tests
+
+clean:  ## remove build/test caches
+	rm -rf build dist *.egg-info .pytest_cache
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

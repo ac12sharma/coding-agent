@@ -1,0 +1,108 @@
+# codeagent
+
+An autonomous coding agent that resolves real GitHub issues — built to run at **$0** on a
+local open model, and engineered like a production system around it.
+
+The model is the *cheap, swappable* part. The engineering around it is the point:
+
+1. **Repo-aware retrieval (RAG)** — hybrid BM25 + dense embeddings to localize the change.
+2. **A distributed best-of-N orchestrator** — N parallel agent attempts across a worker pool,
+   with failure recovery, timeouts, and per-run cost caps.
+3. **A rigorous eval harness** — resolve rate on SWE-bench Lite, regression tracking across
+   prompt/model changes, and tracing (tokens, latency, tool calls) in a small React dashboard.
+
+The agent's brain runs locally via **Ollama** (`qwen2.5-coder`) behind a pluggable interface,
+so it swaps to a frontier API model (Claude Sonnet) with a **one-line config change**. A local
+model resolves fewer issues than Sonnet would — that trade-off is deliberate and honest; the
+resolve-rate number was never the deliverable, the system around the model is.
+
+## Status: Phase 0 — sandbox + skeleton ✅
+
+What runs today:
+
+- An **isolated test sandbox** (`DockerRunner`) — no network, capped cpu/mem, wall-clock timeout —
+  plus a Docker-free `LocalRunner` for smoke tests / CI.
+- A tiny fixture proving the sandbox **contract**: run tests → **FAIL**, apply a patch → **PASS**.
+- SWE-bench Lite subset loading + reproducible sampling into `benchmarks/lite_dev.json`.
+- Config, CLI, and unit tests.
+
+No agent, retrieval, orchestrator, or dashboard yet — those are Phases 1–4 (see Roadmap).
+
+## Quickstart
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+make dev                       # install pytest/ruff
+make test                      # unit tests (Docker not required)
+
+make demo RUNNER=local         # see the sandbox contract without Docker:
+#   1) run tests on the buggy code           -> FAIL ✗  0 passed, 1 failed ...
+#   2) apply the one-line fix patch, re-run  -> PASS ✓  1 passed, 0 failed ...
+
+make run ARGS="config"         # print resolved config
+```
+
+With Docker installed (the real, isolated path):
+
+```bash
+make build-sandbox             # build codeagent-sandbox:latest
+make demo                      # same contract, now inside a container
+```
+
+Select a benchmark subset (needs the `[swebench]` extra, i.e. a py3.11/3.12 env):
+
+```bash
+make swebench
+make run ARGS="bench select --n 25"   # writes benchmarks/lite_dev.json
+make run ARGS="bench show"
+```
+
+> **Python 3.14 note.** 3.14 skips `.pth` files whose names start with `_`, which silently
+> disables setuptools editable installs — so `pip install -e .` and the `codeagent` console
+> script no-op on 3.14. The `make` targets sidestep this by running `python -m codeagent` with
+> `PYTHONPATH=src`. On **Python 3.11/3.12** (recommended — the Phase 2 ML stack needs it too)
+> `pip install -e .` and the `codeagent` command work normally.
+
+## Prerequisites & machine notes
+
+- **Docker Desktop** — required for the isolated sandbox and for `docker-compose` from Phase 3.
+  Not needed for `--runner local`. *(Not yet installed on this machine.)*
+- **Python** — Phase 0 runtime is stdlib-only and runs on 3.11+ (incl. 3.14). The retrieval
+  phase pulls `torch`/`faiss`/`sentence-transformers`, which currently lack 3.14 wheels — plan
+  a **Python 3.11 or 3.12 venv** before Phase 2.
+- **Ollama** (Phase 1) — runs natively on the host (Metal); Dockerized workers reach it at
+  `host.docker.internal:11434`. On 8GB RAM the default model is `qwen2.5-coder:3b-instruct`
+  (`CODEAGENT_AGENT_MODEL`); drop to `1.5b` if Docker is also running, raise on bigger machines.
+
+## Configuration
+
+All config is env-driven (`CODEAGENT_*`, optionally via `.env`). See `.env.example`.
+`codeagent config` prints the resolved values. The brain swap is a single key:
+`CODEAGENT_LLM_PROVIDER=ollama|anthropic`.
+
+## Layout
+
+```
+src/codeagent/
+  config.py            env-driven config (brain + sandbox + budgets)
+  cli.py               argparse CLI
+  sandbox/
+    runner.py          Docker (isolated) + Local runners; host-side patch staging
+    parse.py           pytest output -> TestSummary
+    swebench.py        SWE-bench Lite loading + subset sampling
+    fixture.py         the tiny FAIL->PASS demo repo
+benchmarks/lite_dev.json   sampled dev subset
+tests/                     unit tests
+Dockerfile.sandbox         base sandbox image
+```
+
+## Roadmap
+
+| Phase | Ships |
+|------|-------|
+| **0 ✅** | sandbox + skeleton |
+| 1 | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
+| 2 | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
+| 3 | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
+| 4 | Flask API + React dashboard: traces, runs, regression compare |
+| 5 | full Lite run + polish; (stretch) custom PR-mined benchmark |

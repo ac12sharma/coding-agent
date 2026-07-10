@@ -1,0 +1,11 @@
+# Base image for the isolated test sandbox (Phase 0+).
+# Real SWE-bench instances will instead use their per-instance prebuilt images (which carry
+# the repo + pinned deps); this generic image covers the fixture and simple repos.
+FROM python:3.11-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir pytest
+
+WORKDIR /repo

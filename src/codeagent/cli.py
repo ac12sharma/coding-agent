@@ -1,0 +1,143 @@
+"""codeagent CLI (Phase 0).
+
+Commands:
+  codeagent version
+  codeagent config
+  codeagent sandbox demo [--runner docker|local]
+  codeagent sandbox run --repo DIR --test-cmd "..." [--patch FILE] [--runner ...] [-v]
+  codeagent bench select [--n 25] [--split test] [--seed 0]
+  codeagent bench show
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from codeagent import __version__
+from codeagent.config import Config
+from codeagent.sandbox.fixture import write_demo_repo
+from codeagent.sandbox.runner import get_runner
+
+BENCH_FILE = Path("benchmarks/lite_dev.json")
+OK = "✓"
+X = "✗"
+
+
+def _cmd_version(_args) -> int:
+    print(f"codeagent {__version__}")
+    return 0
+
+
+def _cmd_config(_args) -> int:
+    for k, v in Config.load().as_dict().items():
+        print(f"{k} = {v}")
+    return 0
+
+
+def _cmd_sandbox_demo(args) -> int:
+    cfg = Config.load()
+    runner_name = args.runner or cfg.sandbox_runner
+    runner = get_runner(runner_name, cfg)
+    print(f"[demo] runner={runner_name}  (tiny repo, one deliberately-failing test)\n")
+    with tempfile.TemporaryDirectory() as td:
+        demo = write_demo_repo(Path(td) / "repo")
+        print("1) run tests on the buggy code           -> expect FAIL")
+        try:
+            _, before = runner.run_tests(repo_dir=demo.path, test_cmd=demo.test_cmd)
+        except FileNotFoundError:
+            print(f"   {X} runner {runner_name!r} unavailable — is Docker installed & running?")
+            print("       try:  codeagent sandbox demo --runner local")
+            return 2
+        print(f"   {'FAIL ' + X if not before.ok else 'PASS ' + OK}  {before.summary_line()}")
+
+        print("2) apply the one-line fix patch, re-run  -> expect PASS")
+        _, after = runner.run_tests(repo_dir=demo.path, test_cmd=demo.test_cmd, patch=demo.fix_patch)
+        print(f"   {'PASS ' + OK if after.ok else 'FAIL ' + X}  {after.summary_line()}")
+
+    good = (not before.ok) and after.ok
+    verdict = f"verified {OK}" if good else f"FAILED {X}"
+    print(f"\n[demo] sandbox contract {verdict}: FAIL -> apply patch -> PASS")
+    return 0 if good else 1
+
+
+def _cmd_sandbox_run(args) -> int:
+    cfg = Config.load()
+    runner = get_runner(args.runner or cfg.sandbox_runner, cfg)
+    patch = Path(args.patch).read_text() if args.patch else None
+    exec_res, summary = runner.run_tests(
+        repo_dir=args.repo, test_cmd=args.test_cmd, patch=patch
+    )
+    print(summary.summary_line())
+    if args.verbose:
+        print(exec_res.stdout)
+        print(exec_res.stderr, file=sys.stderr)
+    return 0 if summary.ok else 1
+
+
+def _cmd_bench_select(args) -> int:
+    from codeagent.sandbox.swebench import DATASET, select_subset
+
+    ids = select_subset(n=args.n, split=args.split, seed=args.seed)
+    BENCH_FILE.parent.mkdir(parents=True, exist_ok=True)
+    BENCH_FILE.write_text(
+        json.dumps(
+            {"dataset": DATASET, "split": args.split, "seed": args.seed, "instance_ids": ids},
+            indent=2,
+        )
+        + "\n"
+    )
+    print(f"wrote {len(ids)} instance ids to {BENCH_FILE}")
+    return 0
+
+
+def _cmd_bench_show(_args) -> int:
+    if not BENCH_FILE.exists():
+        print(f"{BENCH_FILE} not found — run: codeagent bench select --n 25")
+        return 1
+    data = json.loads(BENCH_FILE.read_text())
+    ids = data.get("instance_ids", [])
+    print(f"{data.get('dataset')} [{data.get('split')}] — {len(ids)} instances")
+    for i in ids:
+        print(f"  {i}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="codeagent", description="$0 autonomous coding agent (Phase 0).")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("version").set_defaults(func=_cmd_version)
+    sub.add_parser("config", help="print resolved configuration").set_defaults(func=_cmd_config)
+
+    sb = sub.add_parser("sandbox", help="isolated test sandbox")
+    sbsub = sb.add_subparsers(dest="sandbox_cmd", required=True)
+    d = sbsub.add_parser("demo", help="prove the sandbox contract on a tiny fixture")
+    d.add_argument("--runner", choices=["docker", "local"], default=None)
+    d.set_defaults(func=_cmd_sandbox_demo)
+    r = sbsub.add_parser("run", help="run a test command against a repo dir")
+    r.add_argument("--repo", required=True)
+    r.add_argument("--test-cmd", required=True, dest="test_cmd")
+    r.add_argument("--patch", default=None)
+    r.add_argument("--runner", choices=["docker", "local"], default=None)
+    r.add_argument("-v", "--verbose", action="store_true")
+    r.set_defaults(func=_cmd_sandbox_run)
+
+    b = sub.add_parser("bench", help="SWE-bench Lite subset management")
+    bsub = b.add_subparsers(dest="bench_cmd", required=True)
+    s = bsub.add_parser("select", help="sample a dev subset into benchmarks/lite_dev.json")
+    s.add_argument("--n", type=int, default=25)
+    s.add_argument("--split", default="test")
+    s.add_argument("--seed", type=int, default=0)
+    s.set_defaults(func=_cmd_bench_select)
+    bsub.add_parser("show", help="list the selected subset").set_defaults(func=_cmd_bench_show)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.func(args)
