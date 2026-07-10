@@ -48,7 +48,7 @@ class Config:
     # ---- Agent brain: pluggable, used from Phase 1 ----
     llm_provider: str = "ollama"  # "ollama" (local, $0) | "anthropic" (frontier, paid)
     ollama_base_url: str = "http://localhost:11434"
-    agent_model: str = "qwen2.5-coder:3b-instruct"  # right-sized for an 8GB M1; bump via env
+    agent_model: str = "qwen2.5-coder:3b"  # instruct model, right-sized for 8GB M1; bump via env
     anthropic_model: str = "claude-sonnet-5"  # target of the one-line swap
 
     # ---- Sandbox: used now ----

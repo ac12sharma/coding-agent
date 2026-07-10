@@ -16,17 +16,19 @@ so it swaps to a frontier API model (Claude Sonnet) with a **one-line config cha
 model resolves fewer issues than Sonnet would — that trade-off is deliberate and honest; the
 resolve-rate number was never the deliverable, the system around the model is.
 
-## Status: Phase 0 — sandbox + skeleton ✅
+## Status: Phase 1 — the agent loop ✅
 
 What runs today:
 
+- The **single-agent loop** — retrieve (search/read) → edit → run tests → iterate — on a local
+  Ollama model (or a scripted mock), emitting a full trace (tokens, latency, tool calls, cost).
 - An **isolated test sandbox** (`DockerRunner`) — no network, capped cpu/mem, wall-clock timeout —
   plus a Docker-free `LocalRunner` for smoke tests / CI.
 - A tiny fixture proving the sandbox **contract**: run tests → **FAIL**, apply a patch → **PASS**.
 - SWE-bench Lite subset loading + reproducible sampling into `benchmarks/lite_dev.json`.
 - Config, CLI, and unit tests.
 
-No agent, retrieval, orchestrator, or dashboard yet — those are Phases 1–4 (see Roadmap).
+No repo-aware retrieval, orchestrator, or dashboard yet — those are Phases 2–4 (see Roadmap).
 
 ## Quickstart
 
@@ -62,6 +64,44 @@ make run ARGS="bench show"
 > script no-op on 3.14. The `make` targets sidestep this by running `python -m codeagent` with
 > `PYTHONPATH=src`. On **Python 3.11/3.12** (recommended — the Phase 2 ML stack needs it too)
 > `pip install -e .` and the `codeagent` command work normally.
+
+## Running the agent (Phase 1)
+
+The single-agent loop — **retrieve (search/read) → edit → run tests → iterate** — with a full
+per-step trace (tokens, latency, tool calls, cost). See it work with **no Ollama and no Docker**,
+via a scripted solve of a real off-by-one bug:
+
+```bash
+make solve-demo
+# [solve] task=demo-median model=mock runner=local
+# step 1: read_file
+# step 2: edit
+# step 3: run_tests
+# done: solved=True stop=tests_passed steps=3
+# --- patch ---   (unified diff of the fix)
+```
+
+To run it on the **real local model**, install Ollama and pull the model yourself (~2GB download),
+then reinstall so the `httpx` dependency is present:
+
+```bash
+# 1) Install Ollama (macOS)
+brew install ollama            # or download the app from https://ollama.com/download
+ollama serve                   # start the server on :11434 (the desktop app also does this)
+
+# 2) Pull the model (~2GB, instruct-tuned, fits 8GB RAM)
+ollama pull qwen2.5-coder:3b
+#    qwen2.5-coder:3b-instruct is the same model; set CODEAGENT_AGENT_MODEL to whatever you pull
+
+# 3) Pull the httpx dep, then run the real loop
+make dev
+make run ARGS="solve --task demo --runner local --save-trace runs/demo.json"
+```
+
+The local model resolves fewer issues than a frontier model would — expected and fine; the point is
+the engineering around the model. Swapping to a frontier API is one config change
+(`CODEAGENT_LLM_PROVIDER=anthropic`) — that client is a drop-in for the same `LLMClient` interface,
+wired when we do a comparison run.
 
 ## Prerequisites & machine notes
 
@@ -101,7 +141,7 @@ Dockerfile.sandbox         base sandbox image
 | Phase | Ships |
 |------|-------|
 | **0 ✅** | sandbox + skeleton |
-| 1 | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
+| **1 ✅** | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
 | 2 | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
 | 3 | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
 | 4 | Flask API + React dashboard: traces, runs, regression compare |

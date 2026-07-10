@@ -23,6 +23,9 @@ test:  ## run unit tests
 demo:  ## prove the sandbox contract (Docker; use RUNNER=local to skip Docker)
 	$(RUN) -m codeagent sandbox demo $(if $(RUNNER),--runner $(RUNNER),)
 
+solve-demo:  ## run the agent loop on the demo task with a scripted solve (no Ollama)
+	$(RUN) -m codeagent solve --task demo --mock --runner local
+
 run:  ## run the CLI, e.g. make run ARGS="config"
 	$(RUN) -m codeagent $(ARGS)
 

@@ -18,7 +18,10 @@ import tempfile
 from pathlib import Path
 
 from codeagent import __version__
+from codeagent.agent.loop import Agent
+from codeagent.agent.task import demo_solution_script, demo_task
 from codeagent.config import Config
+from codeagent.models.llm import MockClient, OllamaError, get_client
 from codeagent.sandbox.fixture import write_demo_repo
 from codeagent.sandbox.runner import get_runner
 
@@ -106,6 +109,48 @@ def _cmd_bench_show(_args) -> int:
     return 0
 
 
+def _print_result(result) -> None:
+    t = result.trace
+    print(f"\nsolved={result.solved}  stop={result.stop_reason}  steps={t.steps}")
+    print(f"tokens: {t.prompt_tokens} in / {t.completion_tokens} out   "
+          f"tool_calls={t.tool_call_count}   cost=${t.cost_usd:.4f}   wall={t.wall_time_s:.1f}s")
+    print("\n--- patch ---")
+    print(result.patch.rstrip() or "(empty)")
+
+
+def _cmd_solve(args) -> int:
+    cfg = Config.load()
+    if args.task != "demo":
+        print("Phase 1 provides one task: --task demo")
+        return 2
+    task = demo_task()
+    runner_name = args.runner or "local"
+    if args.mock:
+        client = MockClient(demo_solution_script())
+    else:
+        try:
+            client = get_client(cfg)
+        except NotImplementedError as e:
+            print(str(e))
+            return 2
+        except OllamaError as e:
+            print(f"✗ {e}")
+            return 2
+    agent = Agent(client, cfg, runner=get_runner(runner_name, cfg),
+                  log=None if args.quiet else print)
+    print(f"[solve] task={task.task_id} model={client.model} runner={runner_name}\n")
+    try:
+        result = agent.solve(task)
+    except OllamaError as e:
+        print(f"\n✗ {e}")
+        return 2
+    _print_result(result)
+    if args.save_trace:
+        result.trace.save(args.save_trace)
+        print(f"\ntrace saved to {args.save_trace}")
+    return 0 if result.solved else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="codeagent", description="$0 autonomous coding agent (Phase 0).")
     sub = p.add_subparsers(dest="command", required=True)
@@ -134,6 +179,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--seed", type=int, default=0)
     s.set_defaults(func=_cmd_bench_select)
     bsub.add_parser("show", help="list the selected subset").set_defaults(func=_cmd_bench_show)
+
+    sv = sub.add_parser("solve", help="run the single-agent loop on a task")
+    sv.add_argument("--task", default="demo", help="task to solve (Phase 1: 'demo')")
+    sv.add_argument("--mock", action="store_true",
+                    help="drive the loop with a scripted solution (no Ollama needed)")
+    sv.add_argument("--runner", choices=["docker", "local"], default=None,
+                    help="test runner (default: local)")
+    sv.add_argument("--save-trace", default=None, dest="save_trace", metavar="PATH")
+    sv.add_argument("-q", "--quiet", action="store_true")
+    sv.set_defaults(func=_cmd_solve)
 
     return p
 
