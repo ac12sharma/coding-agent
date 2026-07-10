@@ -63,6 +63,7 @@ class Config:
     # ---- Best-of-N / budgets: used from Phase 1/3 ----
     best_of_n: int = 3
     max_steps: int = 40
+    no_progress_limit: int = 3  # stop after this many consecutive steps with no usable tool call
     max_tokens: int = 4096
     per_attempt_timeout_sec: int = 1200
     inference_concurrency: int = 1  # 8GB M1 fits ~one local model at a time
@@ -85,6 +86,7 @@ class Config:
             sandbox_timeout_sec=_i("SANDBOX_TIMEOUT_SEC", cls.sandbox_timeout_sec),
             best_of_n=_i("BEST_OF_N", cls.best_of_n),
             max_steps=_i("MAX_STEPS", cls.max_steps),
+            no_progress_limit=_i("NO_PROGRESS_LIMIT", cls.no_progress_limit),
             max_tokens=_i("MAX_TOKENS", cls.max_tokens),
             per_attempt_timeout_sec=_i("PER_ATTEMPT_TIMEOUT_SEC", cls.per_attempt_timeout_sec),
             inference_concurrency=_i("INFERENCE_CONCURRENCY", cls.inference_concurrency),

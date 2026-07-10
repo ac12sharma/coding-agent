@@ -113,7 +113,8 @@ def _print_result(result) -> None:
     t = result.trace
     print(f"\nsolved={result.solved}  stop={result.stop_reason}  steps={t.steps}")
     print(f"tokens: {t.prompt_tokens} in / {t.completion_tokens} out   "
-          f"tool_calls={t.tool_call_count}   cost=${t.cost_usd:.4f}   wall={t.wall_time_s:.1f}s")
+          f"tool_calls={t.tool_call_count} ({t.recovered_call_count} recovered)   "
+          f"cost=${t.cost_usd:.4f}   wall={t.wall_time_s:.1f}s")
     print("\n--- patch ---")
     print(result.patch.rstrip() or "(empty)")
 

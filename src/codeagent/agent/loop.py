@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from codeagent.agent.prompts import PROMPT_VERSION, SYSTEM_PROMPT, initial_user_message
+from codeagent.agent.prompts import NUDGE, PROMPT_VERSION, SYSTEM_PROMPT, initial_user_message
 from codeagent.agent.tools import TOOLS, ToolExecutor
 from codeagent.agent.trace import LLMCallRecord, Trace
 from codeagent.agent.workspace import Workspace
@@ -37,9 +37,12 @@ class Agent:
 
     def _assistant_msg(self, resp) -> dict:
         m: dict = {"role": "assistant", "content": resp.text or ""}
-        if resp.tool_calls:
+        # Recovered calls were parsed *out of* the text, which stays in content — attaching them
+        # again as structured tool_calls would duplicate the call in the transcript.
+        native = [tc for tc in resp.tool_calls if not tc.recovered]
+        if native:
             m["tool_calls"] = [
-                {"function": {"name": tc.name, "arguments": tc.arguments}} for tc in resp.tool_calls
+                {"function": {"name": tc.name, "arguments": tc.arguments}} for tc in native
             ]
         return m
 
@@ -53,28 +56,37 @@ class Agent:
         ]
         solved = False
         stop = "max_steps"
+        no_progress = 0  # consecutive steps without a usable tool call
         start = time.monotonic()
         try:
             for step in range(1, self.cfg.max_steps + 1):
                 trace.steps = step
                 resp = self.client.complete(
                     messages, TOOLS, temperature=0.0, max_tokens=self.cfg.max_tokens)
+                recovered = sum(1 for tc in resp.tool_calls if tc.recovered)
                 trace.add_call(LLMCallRecord(
                     step=step, model=resp.model,
                     prompt_tokens=resp.prompt_tokens, completion_tokens=resp.completion_tokens,
                     latency_ms=resp.latency_ms,
                     tool_calls=[tc.name for tc in resp.tool_calls],
-                    cost_usd=cost_usd(resp.model, resp.prompt_tokens, resp.completion_tokens)))
-                self._log(f"step {step}: {', '.join(tc.name for tc in resp.tool_calls) or '(no tool)'}")
+                    cost_usd=cost_usd(resp.model, resp.prompt_tokens, resp.completion_tokens),
+                    recovered_calls=recovered,
+                    text=(resp.text or "")[:600]))
+                names = ", ".join(tc.name for tc in resp.tool_calls) or "(no tool)"
+                self._log(f"step {step}: {names}{' (recovered)' if recovered else ''}")
                 messages.append(self._assistant_msg(resp))
 
                 if not resp.tool_calls:
-                    messages.append({"role": "user",
-                                     "content": "Use a tool, or call finish when tests pass."})
+                    no_progress += 1
+                    if no_progress >= self.cfg.no_progress_limit:
+                        stop = "no_progress"
+                        break
+                    messages.append({"role": "user", "content": NUDGE})
                     if time.monotonic() - start > self.cfg.per_attempt_timeout_sec:
                         stop = "timeout"
                         break
                     continue
+                no_progress = 0
 
                 finished = False
                 for tc in resp.tool_calls:

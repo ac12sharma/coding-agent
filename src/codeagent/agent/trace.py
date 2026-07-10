@@ -21,6 +21,8 @@ class LLMCallRecord:
     latency_ms: float
     tool_calls: list[str]
     cost_usd: float = 0.0
+    recovered_calls: int = 0  # tool calls lifted from the text channel by the tolerant parser
+    text: str = ""  # response text (truncated) — without this, traces can't be diagnosed
 
 
 @dataclass
@@ -59,6 +61,10 @@ class Trace:
         return sum(len(c.tool_calls) for c in self.calls)
 
     @property
+    def recovered_call_count(self) -> int:
+        return sum(c.recovered_calls for c in self.calls)
+
+    @property
     def wall_time_s(self) -> float:
         return (self.finished_at or time.time()) - self.started_at
 
@@ -76,6 +82,7 @@ class Trace:
                 "total_tokens": self.total_tokens,
                 "cost_usd": round(self.cost_usd, 6),
                 "tool_calls": self.tool_call_count,
+                "recovered_tool_calls": self.recovered_call_count,
                 "wall_time_s": round(self.wall_time_s, 3),
             },
             "calls": [asdict(c) for c in self.calls],

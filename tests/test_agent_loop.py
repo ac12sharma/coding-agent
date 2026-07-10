@@ -24,3 +24,40 @@ def test_agent_reports_unsolved_when_no_fix():
     result = agent.solve(task)
     assert not result.solved
     assert result.patch.strip() == ""
+
+
+def test_agent_stops_early_on_no_progress():
+    """N consecutive steps without a usable tool call must stop the loop, not burn max_steps."""
+    from codeagent.config import Config
+
+    cfg = Config(no_progress_limit=3, max_steps=40)
+    prose = [LLMResponse(f"thinking about it ({i})", [], 10, 5, 1.0, "mock") for i in range(10)]
+    agent = Agent(MockClient(prose), cfg, runner=LocalRunner())
+    result = agent.solve(demo_task())
+    assert result.stop_reason == "no_progress"
+    assert result.trace.steps == 3  # stopped at the limit, not at 40
+    assert not result.solved
+
+
+def test_no_progress_counter_resets_on_tool_call():
+    """A usable call between empty steps resets the counter — no premature stop."""
+    from codeagent.config import Config
+    from codeagent.agent.task import demo_solution_script
+
+    cfg = Config(no_progress_limit=3, max_steps=40)
+    script = [
+        LLMResponse("hmm", [], 10, 5, 1.0, "mock"),
+        LLMResponse("hmm", [], 10, 5, 1.0, "mock"),
+    ] + demo_solution_script()  # tool calls resume before the limit trips
+    agent = Agent(MockClient(script), cfg, runner=LocalRunner())
+    result = agent.solve(demo_task())
+    assert result.solved
+    assert result.stop_reason == "tests_passed"
+
+
+def test_trace_records_text_and_recovered_counts():
+    task = demo_task()
+    agent = Agent(MockClient(demo_solution_script()), runner=LocalRunner())
+    result = agent.solve(task)
+    assert all(c.text for c in result.trace.calls)  # response text captured for diagnosis
+    assert result.trace.recovered_call_count == 0  # mock emits native calls
