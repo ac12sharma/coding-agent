@@ -1,0 +1,85 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+*.manifest
+*.spec
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test / coverage / type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ---------- Node / React ----------
+node_modules/
+.pnp
+.pnp.js
+dist-ssr/
+.next/
+out/
+.eslintcache
+.parcel-cache/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+coverage/
+
+# ---------- Docker ----------
+docker-compose.override.yml
+*.env.docker
+.docker/
+
+# ---------- Secrets / env ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------- Project runtime artifacts ----------
+# Agent run outputs, eval results, traces, sandboxed test scratch
+runs/
+logs/
+*.log
+artifacts/
+eval_results/
+traces/
+*.sqlite
+*.sqlite3
+*.db
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# ---------- Claude Code ----------
+.claude/settings.local.json
