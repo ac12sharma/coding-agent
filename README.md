@@ -103,6 +103,23 @@ the engineering around the model. Swapping to a frontier API is one config chang
 (`CODEAGENT_LLM_PROVIDER=anthropic`) — that client is a drop-in for the same `LLMClient` interface,
 wired when we do a comparison run.
 
+### Measured: small-model tool-calling, fixed by engineering
+
+The first live run (prompt `p1`, strict parser) produced **0 tool calls in 40 steps**: the 3B model
+emits well-formed calls as plain/fenced JSON in the *text channel*, never Ollama's structured
+`tool_calls` field. Diagnosis via replayed requests, then three scoped fixes — few-shot examples
+(`p2`), a tolerant parser that only recovers calls naming an advertised tool, and a no-progress
+guardrail. Re-run on the same live model (M1 8GB, 2026-07-11):
+
+| | p1 + strict parser | p2 + recovery |
+|---|---|---|
+| tool calls | 0 / 40 steps | 4 (**4/4 recovered** from the text channel) |
+| outcome | `solved=False`, `stop=max_steps`, 58s | `solved=True`, `stop=tests_passed`, 4 steps, 12.9s |
+
+Recovery did 100% of the work — that rate is tracked in every trace (`recovered_tool_calls`), so
+prompt/model changes show exactly how much the leniency is carrying. This is what makes a 3B model
+viable as the agent brain at $0.
+
 ## Prerequisites & machine notes
 
 - **Docker Desktop** — required for the isolated sandbox and for `docker-compose` from Phase 3.
