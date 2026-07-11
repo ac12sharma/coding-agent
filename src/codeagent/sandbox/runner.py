@@ -45,10 +45,14 @@ def _apply_patch(repo_dir: Path, patch: str) -> None:
 
 
 def _stage_repo(repo_dir: Path, patch: str | None) -> Path:
-    """Copy the repo into a throwaway dir and apply the patch there (host-side)."""
+    """Copy the repo into a throwaway dir and apply the patch there (host-side).
+
+    .git is excluded: for cache worktrees it's a pointer file that breaks git inside the
+    copy, and the sandbox never needs history — `git apply` works fine without a repo.
+    """
     tmp = Path(tempfile.mkdtemp(prefix="codeagent-stage-"))
     work = tmp / "repo"
-    shutil.copytree(repo_dir, work)
+    shutil.copytree(repo_dir, work, ignore=shutil.ignore_patterns(".git"))
     if patch:
         _apply_patch(work, patch)
     return work
@@ -63,6 +67,7 @@ class Runner(Protocol):
         workdir: str | None = None,
         patch: str | None = None,
         timeout: int | None = None,
+        image: str | None = None,
     ) -> tuple[ExecResult, TestSummary]: ...
 
 
@@ -72,7 +77,9 @@ class LocalRunner:
     def __init__(self, config: Config | None = None):
         self.config = config or Config.load(dotenv=None)
 
-    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None):
+    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None,
+                  image=None):
+        # `image` is meaningless without Docker — accepted and ignored for interface parity
         timeout = timeout or self.config.sandbox_timeout_sec
         work = _stage_repo(Path(repo_dir), patch)
         # Make the active interpreter's bin dir (e.g. the venv) win on PATH, so `python` /
@@ -112,7 +119,8 @@ class DockerRunner:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
         )
 
-    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None):
+    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None,
+                  image=None):
         cfg = self.config
         workdir = workdir or cfg.sandbox_workdir
         timeout = timeout or cfg.sandbox_timeout_sec
@@ -126,7 +134,7 @@ class DockerRunner:
                 "--cpus", str(cfg.sandbox_cpus),
                 "--pids-limit", "512",
                 "--workdir", workdir,
-                cfg.sandbox_image, "sleep", "infinity",
+                image or cfg.sandbox_image, "sleep", "infinity",
             )
             if create.returncode != 0:
                 raise RuntimeError(f"docker create failed: {create.stderr.strip()}")

@@ -81,10 +81,19 @@ def _cmd_sandbox_run(args) -> int:
     return 0 if summary.ok else 1
 
 
+def _cmd_bench_fetch(args) -> int:
+    from codeagent.sandbox.swebench import DATASET, fetch_lite
+
+    n = fetch_lite(split=args.split)
+    print(f"cached {n} instances of {DATASET}[{args.split}] under .cache/swebench/")
+    return 0
+
+
 def _cmd_bench_select(args) -> int:
     from codeagent.sandbox.swebench import DATASET, select_subset
 
-    ids = select_subset(n=args.n, split=args.split, seed=args.seed)
+    ids = select_subset(n=args.n, split=args.split, seed=args.seed,
+                        repos=[] if args.all_repos else None)
     BENCH_FILE.parent.mkdir(parents=True, exist_ok=True)
     BENCH_FILE.write_text(
         json.dumps(
@@ -94,6 +103,23 @@ def _cmd_bench_select(args) -> int:
         + "\n"
     )
     print(f"wrote {len(ids)} instance ids to {BENCH_FILE}")
+    return 0
+
+
+def _cmd_bench_checkout(args) -> int:
+    from codeagent.sandbox.envs import build_instance_image
+    from codeagent.sandbox.repocache import RepoCache
+    from codeagent.sandbox.swebench import get_instance
+
+    inst = get_instance(args.instance_id, split=args.split)
+    print(f"instance   {inst.instance_id}")
+    print(f"repo       {inst.repo} @ {inst.base_commit[:12]}")
+    print(f"fail→pass  {len(inst.fail_to_pass)} test(s), pass→pass {len(inst.pass_to_pass)}")
+    path = RepoCache().checkout(inst.repo, inst.base_commit)
+    print(f"checkout   {path}")
+    if args.build_env:
+        tag = build_instance_image(inst, path)
+        print(f"env image  {tag}")
     return 0
 
 
@@ -172,14 +198,25 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("-v", "--verbose", action="store_true")
     r.set_defaults(func=_cmd_sandbox_run)
 
-    b = sub.add_parser("bench", help="SWE-bench Lite subset management")
+    b = sub.add_parser("bench", help="SWE-bench Lite dataset + instance management")
     bsub = b.add_subparsers(dest="bench_cmd", required=True)
+    f = bsub.add_parser("fetch", help="download the dataset once into .cache/swebench/")
+    f.add_argument("--split", default="test")
+    f.set_defaults(func=_cmd_bench_fetch)
     s = bsub.add_parser("select", help="sample a dev subset into benchmarks/lite_dev.json")
     s.add_argument("--n", type=int, default=25)
     s.add_argument("--split", default="test")
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--all-repos", action="store_true", dest="all_repos",
+                   help="sample across all of Lite, not just repos with env specs")
     s.set_defaults(func=_cmd_bench_select)
     bsub.add_parser("show", help="list the selected subset").set_defaults(func=_cmd_bench_show)
+    c = bsub.add_parser("checkout", help="materialize an instance: clone-cache + worktree @ base_commit")
+    c.add_argument("instance_id")
+    c.add_argument("--split", default="test")
+    c.add_argument("--build-env", action="store_true", dest="build_env",
+                   help="also build the per-instance Docker env image")
+    c.set_defaults(func=_cmd_bench_checkout)
 
     sv = sub.add_parser("solve", help="run the single-agent loop on a task")
     sv.add_argument("--task", default="demo", help="task to solve (Phase 1: 'demo')")
@@ -196,4 +233,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (FileNotFoundError, NotImplementedError) as e:
+        print(f"✗ {e}")
+        return 2
+    except KeyError as e:
+        print(f"✗ {e.args[0] if e.args else e}")
+        return 2

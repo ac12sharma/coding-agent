@@ -120,6 +120,24 @@ Recovery did 100% of the work — that rate is tracked in every trace (`recovere
 prompt/model changes show exactly how much the leniency is carrying. This is what makes a 3B model
 viable as the agent brain at $0.
 
+## Benchmark & sandboxed envs (Phase 2, slice A)
+
+Real SWE-bench Lite instances, materialized and isolated on a laptop:
+
+```bash
+codeagent bench fetch                        # download Lite once -> .cache/swebench/ (needs .[swebench])
+codeagent bench select --n 25                # sample a dev subset (repos we have env specs for)
+codeagent bench checkout <id> --build-env    # clone-cache + worktree @ base_commit + build env image
+```
+
+- **Clone-cache** (gitignored `.cache/`): one bare clone per repo, cheap detached worktrees per `repo@sha`.
+- **Self-built slim env images**, *not* SWE-bench's official per-instance images. The official images are
+  3GB+ each and mostly x86_64 (QEMU-emulated on Apple silicon) — unusable at 8GB / arm64. Instead: one
+  `python:3.x-slim` image per pure-Python repo family (django, flask, requests, pytest, sympy, sphinx,
+  pylint). **Trade-off, stated plainly:** resolve rate is on a Lite *subset* with self-built envs, not the
+  official harness — exact parity is future work / a bigger machine. The eval stays real: real repos, real
+  gold `FAIL_TO_PASS` tests, real network-off Docker isolation.
+
 ## Prerequisites & machine notes
 
 - **Docker Desktop** — required for the isolated sandbox and for `docker-compose` from Phase 3.
