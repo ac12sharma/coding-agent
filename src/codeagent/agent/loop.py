@@ -29,11 +29,12 @@ class AgentResult:
 
 class Agent:
     def __init__(self, client: LLMClient, config: Config | None = None, runner=None,
-                 log: Callable[[str], None] | None = None):
+                 log: Callable[[str], None] | None = None, retriever=None):
         self.client = client
         self.cfg = config or Config.load()
         self.runner = runner or get_runner(self.cfg.sandbox_runner, self.cfg)
         self._log = log or (lambda *_: None)
+        self.retriever = retriever  # upgrades the agent's `search` tool when provided
 
     def _assistant_msg(self, resp) -> dict:
         m: dict = {"role": "assistant", "content": resp.text or ""}
@@ -47,8 +48,9 @@ class Agent:
         return m
 
     def solve(self, task) -> AgentResult:
-        ws = Workspace.from_files(task.files) if task.files else Workspace(Path(task.repo_dir))
-        executor = ToolExecutor(ws, self.runner, task)
+        ws = (Workspace.from_files(task.files) if task.files
+              else Workspace.from_repo(Path(task.repo_dir)))
+        executor = ToolExecutor(ws, self.runner, task, retriever=self.retriever)
         trace = Trace(task_id=task.task_id, model=self.client.model, prompt_version=PROMPT_VERSION)
         messages: list[dict] = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -108,8 +110,9 @@ class Agent:
 
             patch = ws.diff()
             if not solved:
-                # authoritative self-verification (never uses held-out eval tests)
-                _, summary = self.runner.run_tests(repo_dir=ws.root, test_cmd=task.test_cmd)
+                # authoritative self-verification (never uses the gold test_patch)
+                _, summary = self.runner.run_tests(repo_dir=ws.root, test_cmd=task.test_cmd,
+                                                   image=task.image)
                 solved = summary.ok
             trace.solved = solved
             trace.stop_reason = stop
@@ -117,5 +120,4 @@ class Agent:
             self._log(f"done: solved={solved} stop={stop} steps={trace.steps}")
             return AgentResult(task.task_id, solved, patch, trace, stop)
         finally:
-            if task.files:
-                ws.cleanup()
+            ws.cleanup()  # both paths own a throwaway temp dir now

@@ -86,7 +86,8 @@ class ToolExecutor:
                 return ToolResult(f"Edited {args['path']} ({n} replacement(s)).")
             if name == "run_tests":
                 _, summary = self.runner.run_tests(
-                    repo_dir=self.workspace.root, test_cmd=self.task.test_cmd)
+                    repo_dir=self.workspace.root, test_cmd=self.task.test_cmd,
+                    image=self.task.image)
                 head = "PASS" if summary.ok else "FAIL"
                 body = "" if summary.ok else "\n" + summary.raw[-1500:]
                 return ToolResult(f"[{head}] {summary.summary_line()}{body}", test_summary=summary)

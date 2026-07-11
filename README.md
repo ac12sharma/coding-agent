@@ -170,6 +170,22 @@ codeagent eval compare runs/<A>.json runs/<B>.json               # newly-resolve
   diffs two runs for regressions. `--patch gold/empty` validates the harness deterministically; the agent's
   real resolve rate is the same code path with the agent's patch.
 
+**Validated live on a real instance** (`pylint-dev__pylint-6506`, network-off Docker, M1 8GB):
+
+| patch | verdict | gold tests |
+|---|---|---|
+| gold (reference fix) | **RESOLVED** | 8p / 0f |
+| empty (baseline) | unresolved | 6p / 2f — exactly the 2 `FAIL_TO_PASS` |
+| **agent** (qwen2.5-coder:3b, 12 steps, $0) | unresolved | 6p / 2f |
+
+The harness discriminates precisely, and the end-to-end agent path works: `codeagent solve --instance
+<id>` runs retrieve → edit → test on the real repo, then scores the patch with the harness. In its first
+live attempt the 3B agent **localized the exact file and line** the gold fix touches
+(`config_initialization.py`, the `_UnrecognizedOptionError` raise) with 12/12 tool calls recovered —
+but wrote the wrong fix. That's the honest baseline: the infrastructure is validated; the model is the
+swappable weak link, which is the design thesis. (Agent feedback uses the F2P test *files* as they exist
+at base_commit — labeled "oracle-files"; the gold `test_patch` is never shown to the agent.)
+
 ## Prerequisites & machine notes
 
 - **Docker Desktop** — required for the isolated sandbox and for `docker-compose` from Phase 3.

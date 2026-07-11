@@ -56,6 +56,24 @@ class Task:
     test_cmd: str
     files: dict[str, str] | None = None  # synthetic tasks
     repo_dir: Path | None = None  # real repos (Phase 2+)
+    image: str | None = None  # per-instance sandbox image (DockerRunner)
+
+
+def files_from_test_ids(test_ids) -> list[str]:
+    """Dedup file paths from pytest node ids ('tests/x.py::test_y' -> 'tests/x.py').
+
+    Used for the agent's *feedback* channel in the oracle-files demo config: the agent may run
+    the F2P test FILES (which exist pre-test_patch), never the gold test_patch content itself.
+    The harness verdict afterwards is unaffected — it always applies the gold test_patch.
+    """
+    seen: set[str] = set()
+    out: list[str] = []
+    for tid in test_ids:
+        path = tid.split("::", 1)[0]
+        if path not in seen:
+            seen.add(path)
+            out.append(path)
+    return out
 
 
 def demo_task() -> Task:

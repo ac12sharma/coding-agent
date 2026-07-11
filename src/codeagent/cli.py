@@ -240,8 +240,57 @@ def _print_result(result) -> None:
     print(result.patch.rstrip() or "(empty)")
 
 
+def _cmd_solve_instance(args, cfg) -> int:
+    from pathlib import Path as _Path
+
+    from codeagent.agent.task import Task, files_from_test_ids
+    from codeagent.eval.harness import evaluate_instance, image_exists
+    from codeagent.retrieval.index import RepoIndex
+    from codeagent.sandbox.envs import build_instance_image, image_tag, spec_for
+    from codeagent.sandbox.repocache import RepoCache
+    from codeagent.sandbox.swebench import get_instance
+
+    inst = get_instance(args.instance, split=args.split)
+    cache = RepoCache()
+    checkout = cache.checkout(inst.repo, inst.base_commit)
+    tag = image_tag(inst.instance_id)
+    if not image_exists(tag):
+        build_instance_image(inst, checkout)
+    # Feedback channel (oracle-files demo config): the agent may run the F2P test FILES as they
+    # exist at base_commit — never the gold test_patch. The harness verdict below is unaffected.
+    feedback = files_from_test_ids(inst.fail_to_pass)
+    test_cmd = spec_for(inst.repo).test_cmd.format(tests=" ".join(feedback))
+    idx_dir = _Path(".cache/index") / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
+    retriever = RepoIndex.build_or_load(checkout, idx_dir, embedder=None)  # BM25 on this box
+    task = Task(inst.instance_id, inst.problem_statement, test_cmd,
+                repo_dir=checkout, image=tag)
+    runner = get_runner("docker", cfg)
+    try:
+        client = get_client(cfg)
+    except (NotImplementedError, OllamaError) as e:
+        print(f"✗ {e}")
+        return 2
+    agent = Agent(client, cfg, runner=runner, log=None if args.quiet else print,
+                  retriever=retriever)
+    print(f"[solve] instance={inst.instance_id} model={client.model} "
+          f"feedback=oracle-files({', '.join(feedback)})\n")
+    result = agent.solve(task)
+    _print_result(result)
+    if args.save_trace:
+        result.trace.save(args.save_trace)
+        print(f"trace saved to {args.save_trace}")
+    print("\n--- harness verdict (gold test_patch + FAIL_TO_PASS ∪ PASS_TO_PASS) ---")
+    res = evaluate_instance(inst, result.patch, runner=runner, cache=cache, config=cfg)
+    tag_ = "RESOLVED" if res.resolved else ("ERROR" if res.error else "unresolved")
+    print(f"{tag_}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e"
+          + (f"  [{res.error}]" if res.error else ""))
+    return 0 if res.resolved else 1
+
+
 def _cmd_solve(args) -> int:
     cfg = Config.load()
+    if args.instance:
+        return _cmd_solve_instance(args, cfg)
     if args.task != "demo":
         print("Phase 1 provides one task: --task demo")
         return 2
@@ -313,8 +362,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also build the per-instance Docker env image")
     c.set_defaults(func=_cmd_bench_checkout)
 
-    sv = sub.add_parser("solve", help="run the single-agent loop on a task")
+    sv = sub.add_parser("solve", help="run the single-agent loop on a task or real instance")
     sv.add_argument("--task", default="demo", help="task to solve (Phase 1: 'demo')")
+    sv.add_argument("--instance", default=None, metavar="ID",
+                    help="solve a real SWE-bench instance, then score it with the eval harness")
+    sv.add_argument("--split", default="test")
     sv.add_argument("--mock", action="store_true",
                     help="drive the loop with a scripted solution (no Ollama needed)")
     sv.add_argument("--runner", choices=["docker", "local"], default=None,

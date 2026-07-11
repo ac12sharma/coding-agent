@@ -24,6 +24,17 @@ class Workspace:
         ws._git_init()
         return ws
 
+    @classmethod
+    def from_repo(cls, src: str | Path) -> "Workspace":
+        """Copy an existing checkout into a throwaway workspace (never mutate the cache
+        worktree). .git is excluded — worktree .git is a pointer file — and we re-init so
+        diff() is against the pristine base."""
+        root = Path(tempfile.mkdtemp(prefix="codeagent-ws-")) / "repo"
+        shutil.copytree(src, root, ignore=shutil.ignore_patterns(".git"))
+        ws = cls(root)
+        ws._git_init()
+        return ws
+
     def _git(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["git", *args], cwd=self.root, text=True, input=stdin,
