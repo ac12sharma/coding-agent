@@ -55,6 +55,23 @@ def test_no_progress_counter_resets_on_tool_call():
     assert result.stop_reason == "tests_passed"
 
 
+def test_tool_search_uses_retriever_when_present():
+    from codeagent.agent.tools import ToolExecutor
+    from codeagent.models.llm import ToolCall
+
+    class FakeChunk:
+        path, start_line, end_line, kind, name = "sessions.py", 1, 2, "function", "resolve_redirects"
+        text = "def resolve_redirects(self):\n    keep session headers"
+
+    class FakeRetriever:
+        def search(self, query, k=5, method="hybrid"):
+            return [FakeChunk()]
+
+    ex = ToolExecutor(workspace=None, runner=None, task=None, retriever=FakeRetriever())
+    res = ex.execute(ToolCall("search", {"query": "headers"}))
+    assert "sessions.py:1-2" in res.content and "resolve_redirects" in res.content
+
+
 def test_trace_records_text_and_recovered_counts():
     task = demo_task()
     agent = Agent(MockClient(demo_solution_script()), runner=LocalRunner())

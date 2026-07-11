@@ -135,6 +135,55 @@ def _cmd_bench_show(_args) -> int:
     return 0
 
 
+def _cmd_retrieve(args) -> int:
+    from pathlib import Path
+
+    from codeagent.eval.patchutils import files_in_patch
+    from codeagent.retrieval.index import RepoIndex
+    from codeagent.sandbox.repocache import RepoCache
+    from codeagent.sandbox.swebench import get_instance
+
+    inst = get_instance(args.instance_id, split=args.split)
+    checkout = RepoCache().checkout(inst.repo, inst.base_commit)
+    embedder = None
+    if args.method in ("dense", "hybrid"):
+        from codeagent.retrieval.dense import BGEEmbedder
+
+        embedder = BGEEmbedder()
+    idx_dir = Path(".cache") / "index" / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
+    index = RepoIndex.build_or_load(checkout, idx_dir, embedder)
+    query = args.query or inst.problem_statement
+    gold = set(files_in_patch(inst.patch))
+    print(f"instance {inst.instance_id}  ({len(index.chunks)} chunks, method={args.method})")
+    print(f"query:   {query[:100]}{'...' if len(query) > 100 else ''}")
+    print(f"gold:    {sorted(gold)}  (* = gold-file hit)\n")
+    for rank, c in enumerate(index.search(query, k=args.k, method=args.method), 1):
+        mark = "*" if c.path in gold else " "
+        print(f"{mark} {rank:2d}. {c.path}:{c.start_line}-{c.end_line}  ({c.kind} {c.name})")
+    return 0
+
+
+def _cmd_retrieval_eval(args) -> int:
+    from codeagent.eval.retrieval_eval import format_table, run_ab
+    from codeagent.sandbox.swebench import load_lite
+
+    ks = tuple(int(x) for x in args.k.split(","))
+    methods = tuple(m.strip() for m in args.methods.split(","))
+    if args.ids:
+        ids = [i.strip() for i in args.ids.split(",")]
+    else:
+        ids = [i.instance_id for i in load_lite(split=args.split) if i.repo == args.repo]
+    if args.limit:
+        ids = ids[: args.limit]
+    if not ids:
+        print("no instances selected (try --ids or --repo)")
+        return 2
+    print(f"evaluating {len(ids)} instance(s), methods={list(methods)} ...")
+    means, rows = run_ab(ids, methods=methods, ks=ks, split=args.split)
+    print(format_table(means, rows, ks=ks, methods=methods))
+    return 0
+
+
 def _print_result(result) -> None:
     t = result.trace
     print(f"\nsolved={result.solved}  stop={result.stop_reason}  steps={t.steps}")
@@ -227,6 +276,23 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--save-trace", default=None, dest="save_trace", metavar="PATH")
     sv.add_argument("-q", "--quiet", action="store_true")
     sv.set_defaults(func=_cmd_solve)
+
+    rt = sub.add_parser("retrieve", help="show top-k retrieved chunks for an instance")
+    rt.add_argument("instance_id")
+    rt.add_argument("query", nargs="?", default=None, help="defaults to the issue text")
+    rt.add_argument("--method", choices=["bm25", "dense", "hybrid"], default="hybrid")
+    rt.add_argument("--k", type=int, default=10)
+    rt.add_argument("--split", default="test")
+    rt.set_defaults(func=_cmd_retrieve)
+
+    re_ = sub.add_parser("retrieval-eval", help="recall@k A/B: bm25 vs dense vs hybrid")
+    re_.add_argument("--ids", default=None, help="comma-separated ids (default: --repo instances)")
+    re_.add_argument("--repo", default="psf/requests", help="repo to sample when --ids omitted")
+    re_.add_argument("--methods", default="bm25,dense,hybrid")
+    re_.add_argument("--k", default="1,5,10,20")
+    re_.add_argument("--limit", type=int, default=None)
+    re_.add_argument("--split", default="test")
+    re_.set_defaults(func=_cmd_retrieval_eval)
 
     return p
 

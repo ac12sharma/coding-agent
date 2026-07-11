@@ -44,11 +44,12 @@ class ToolResult:
 
 
 class ToolExecutor:
-    def __init__(self, workspace, runner, task, max_obs_chars: int = 4000):
+    def __init__(self, workspace, runner, task, max_obs_chars: int = 4000, retriever=None):
         self.workspace = workspace
         self.runner = runner
         self.task = task
         self.max_obs_chars = max_obs_chars
+        self.retriever = retriever  # a RepoIndex (or anything with .search); upgrades `search`
 
     def execute(self, call) -> ToolResult:
         res = self._execute(call)
@@ -66,6 +67,13 @@ class ToolExecutor:
                 return ToolResult(self.workspace.read_file(
                     args["path"], args.get("start_line"), args.get("end_line")))
             if name == "search":
+                if self.retriever is not None:
+                    chunks = self.retriever.search(args["query"], k=5, method="hybrid")
+                    if not chunks:
+                        return ToolResult("No matches.")
+                    return ToolResult("\n\n".join(
+                        f"{c.path}:{c.start_line}-{c.end_line} ({c.kind} {c.name})\n{c.text[:400]}"
+                        for c in chunks))
                 hits = self.workspace.search(args["query"])
                 body = "\n".join(f"{p}:{ln}: {txt}" for p, ln, txt in hits) or "No matches."
                 return ToolResult(body)
