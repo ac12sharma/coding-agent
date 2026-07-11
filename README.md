@@ -138,6 +138,38 @@ codeagent bench checkout <id> --build-env    # clone-cache + worktree @ base_com
   official harness — exact parity is future work / a bigger machine. The eval stays real: real repos, real
   gold `FAIL_TO_PASS` tests, real network-off Docker isolation.
 
+## Repo-aware retrieval (Phase 2, slice B)
+
+AST chunker → own BM25 + bge-small dense (behind a pluggable `Embedder`) → RRF hybrid, indexed per
+`repo@sha`; the agent's `search` tool uses it. Recall@k asks: does retrieval surface the files the gold
+patch edits?
+
+```bash
+codeagent retrieve <id> "query" --method hybrid   # eyeball top-k, gold-file hits marked *
+codeagent retrieval-eval                          # recall@k A/B: bm25 vs dense vs hybrid
+```
+
+- **BM25 recall@k, live on 6 requests instances: 0.50 / 0.67 / 0.67 / 0.67** (@1/3/5/10).
+- **Dense & hybrid recall@k: pending capable hardware.** The fastembed/ONNX backend is implemented and
+  unit-tested, but the 8GB dev laptop can't page in onnxruntime; the 3-way A/B runs with one command
+  (`codeagent retrieval-eval`) on a ≥16GB machine / Colab and will be folded in here.
+
+## Eval harness (Phase 2, slice C)
+
+Resolve-rate evaluation on real SWE-bench instances, in the network-off Docker sandbox:
+
+```bash
+codeagent eval run --patch gold  --repo psf/requests --limit 1   # reference fix -> RESOLVED
+codeagent eval run --patch empty --repo psf/requests --limit 1   # baseline     -> unresolved
+codeagent eval compare runs/<A>.json runs/<B>.json               # newly-resolved / newly-broken
+```
+
+- Applies the candidate patch **+ the gold `test_patch`**, runs `FAIL_TO_PASS ∪ PASS_TO_PASS`, and marks
+  an instance **resolved** iff every one of those tests passes.
+- Each run is a JSON record (`runs/`, gitignored) with per-instance results + resolve rate; `eval compare`
+  diffs two runs for regressions. `--patch gold/empty` validates the harness deterministically; the agent's
+  real resolve rate is the same code path with the agent's patch.
+
 ## Prerequisites & machine notes
 
 - **Docker Desktop** — required for the isolated sandbox and for `docker-compose` from Phase 3.

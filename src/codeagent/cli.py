@@ -184,6 +184,52 @@ def _cmd_retrieval_eval(args) -> int:
     return 0
 
 
+def _cmd_eval_run(args) -> int:
+    import time as _time
+
+    from codeagent.eval.harness import evaluate_instance
+    from codeagent.eval.runs import EvalRun, new_run_id
+    from codeagent.sandbox.repocache import RepoCache
+    from codeagent.sandbox.runner import get_runner
+    from codeagent.sandbox.swebench import DATASET, get_instance, load_lite
+
+    cfg = Config.load()
+    if args.ids:
+        ids = [i.strip() for i in args.ids.split(",")]
+    else:
+        ids = [i.instance_id for i in load_lite(split=args.split) if i.repo == args.repo]
+    if args.limit:
+        ids = ids[: args.limit]
+    if not ids:
+        print("no instances selected (try --ids or --repo)")
+        return 2
+    runner = get_runner(args.runner or cfg.sandbox_runner, cfg)
+    cache = RepoCache()
+    results = []
+    for n, iid in enumerate(ids, 1):
+        inst = get_instance(iid, split=args.split)
+        patch = "" if args.patch == "empty" else inst.patch
+        print(f"[{n}/{len(ids)}] {iid} (patch={args.patch}) ...")
+        res = evaluate_instance(inst, patch, runner=runner, cache=cache, config=cfg, log=print)
+        tag = "RESOLVED" if res.resolved else ("ERROR" if res.error else "unresolved")
+        print(f"        {tag}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e  "
+              f"{res.duration_s:.0f}s" + (f"  [{res.error}]" if res.error else ""))
+        results.append(res)
+    run = EvalRun(new_run_id(args.patch), args.patch, DATASET, args.split, _time.time(), results)
+    out = Path("runs") / f"{run.run_id}.json"
+    run.save(out)
+    print(f"\nresolve rate: {run.resolved}/{run.total} = {run.resolve_rate:.2f}   ->  {out}")
+    return 0
+
+
+def _cmd_eval_compare(args) -> int:
+    from codeagent.eval.regression import compare_runs, format_compare
+    from codeagent.eval.runs import EvalRun
+
+    print(format_compare(compare_runs(EvalRun.load(args.base), EvalRun.load(args.new))))
+    return 0
+
+
 def _print_result(result) -> None:
     t = result.trace
     print(f"\nsolved={result.solved}  stop={result.stop_reason}  steps={t.steps}")
@@ -293,6 +339,22 @@ def build_parser() -> argparse.ArgumentParser:
     re_.add_argument("--limit", type=int, default=None)
     re_.add_argument("--split", default="test")
     re_.set_defaults(func=_cmd_retrieval_eval)
+
+    ev = sub.add_parser("eval", help="resolve-rate eval harness + regression compare")
+    evsub = ev.add_subparsers(dest="eval_cmd", required=True)
+    er = evsub.add_parser("run", help="apply patch -> run gold FAIL_TO_PASS/PASS_TO_PASS -> resolve rate")
+    er.add_argument("--ids", default=None, help="comma-separated ids (default: --repo instances)")
+    er.add_argument("--repo", default="psf/requests", help="repo to sample when --ids omitted")
+    er.add_argument("--limit", type=int, default=None)
+    er.add_argument("--patch", choices=["gold", "empty"], default="gold",
+                    help="gold = reference fix (should resolve); empty = baseline (should not)")
+    er.add_argument("--runner", choices=["docker", "local"], default=None)
+    er.add_argument("--split", default="test")
+    er.set_defaults(func=_cmd_eval_run)
+    ec = evsub.add_parser("compare", help="regression compare two run records (newly resolved/broken)")
+    ec.add_argument("base")
+    ec.add_argument("new")
+    ec.set_defaults(func=_cmd_eval_compare)
 
     return p
 
