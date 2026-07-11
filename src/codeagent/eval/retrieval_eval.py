@@ -34,19 +34,23 @@ def run_ab(instance_ids, methods=("bm25", "dense", "hybrid"), ks=DEFAULT_KS,
 
     embedder = None
     if any(m in ("dense", "hybrid") for m in methods):
-        from codeagent.retrieval.dense import BGEEmbedder
+        from codeagent.retrieval.dense import get_embedder
 
-        embedder = BGEEmbedder()
+        log("loading embedder (bge-small; first run downloads the model) ...")
+        embedder = get_embedder()
+        log("embedder ready.")
     from codeagent.retrieval.index import RepoIndex
 
     cache = RepoCache()
     agg = {m: {k: [] for k in ks} for m in methods}
     rows = []
-    for iid in instance_ids:
+    for n, iid in enumerate(instance_ids, 1):
         inst = get_instance(iid, split=split)
+        log(f"[{n}/{len(instance_ids)}] {iid}: checkout {inst.repo}@{inst.base_commit[:12]} ...")
         checkout = cache.checkout(inst.repo, inst.base_commit)
         gold = files_in_patch(inst.patch)
         idx_dir = Path(cache_root) / "index" / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
+        log(f"[{n}/{len(instance_ids)}] {iid}: chunk + embed (cached after first build) ...")
         index = RepoIndex.build_or_load(checkout, idx_dir, embedder)
         row = {"instance": iid, "gold_files": gold, "n_chunks": len(index.chunks), "recall": {}}
         for m in methods:
@@ -55,7 +59,7 @@ def run_ab(instance_ids, methods=("bm25", "dense", "hybrid"), ks=DEFAULT_KS,
             for k in ks:
                 agg[m][k].append(rc[k])
         rows.append(row)
-        log(f"  {iid}: {len(gold)} gold file(s), {len(index.chunks)} chunks")
+        log(f"[{n}/{len(instance_ids)}] {iid}: {len(index.chunks)} chunks, {len(gold)} gold file(s) done")
     means = {m: {k: (sum(v) / len(v) if v else 0.0) for k, v in agg[m].items()} for m in methods}
     return means, rows
 

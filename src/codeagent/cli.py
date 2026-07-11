@@ -147,9 +147,9 @@ def _cmd_retrieve(args) -> int:
     checkout = RepoCache().checkout(inst.repo, inst.base_commit)
     embedder = None
     if args.method in ("dense", "hybrid"):
-        from codeagent.retrieval.dense import BGEEmbedder
+        from codeagent.retrieval.dense import get_embedder
 
-        embedder = BGEEmbedder()
+        embedder = get_embedder()
     idx_dir = Path(".cache") / "index" / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
     index = RepoIndex.build_or_load(checkout, idx_dir, embedder)
     query = args.query or inst.problem_statement

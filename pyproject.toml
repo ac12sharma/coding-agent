@@ -12,7 +12,8 @@ dependencies = ["httpx>=0.27"]  # Ollama HTTP client (lazy-imported; stdlib othe
 
 [project.optional-dependencies]
 swebench = ["datasets>=2.19"]      # SWE-bench Lite loading
-retrieval = ["sentence-transformers>=3.0", "numpy>=1.24"]  # local bge-small dense embeddings
+retrieval = ["fastembed>=0.3", "numpy>=1.24"]  # bge-small via ONNX (light; runs on 8GB)
+retrieval-torch = ["sentence-transformers>=3.0", "numpy>=1.24"]  # heavier torch backend (opt-in)
 anthropic = ["anthropic>=0.40"]    # the one-line frontier-model swap
 dev = ["pytest>=8", "ruff>=0.6"]
 

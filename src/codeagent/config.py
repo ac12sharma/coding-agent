@@ -51,6 +51,10 @@ class Config:
     agent_model: str = "qwen2.5-coder:3b"  # instruct model, right-sized for 8GB M1; bump via env
     anthropic_model: str = "claude-sonnet-5"  # target of the one-line swap
 
+    # ---- Retrieval embeddings (pluggable, like the LLM) ----
+    embedder_backend: str = "fastembed"  # fastembed (onnx, light) | sentence-transformers (torch)
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+
     # ---- Sandbox: used now ----
     sandbox_runner: str = "docker"  # "docker" (isolated) | "local" (host, no isolation)
     sandbox_image: str = "codeagent-sandbox:latest"
@@ -77,6 +81,8 @@ class Config:
             ollama_base_url=_s("OLLAMA_BASE_URL", cls.ollama_base_url),
             agent_model=_s("AGENT_MODEL", cls.agent_model),
             anthropic_model=_s("ANTHROPIC_MODEL", cls.anthropic_model),
+            embedder_backend=_s("EMBEDDER_BACKEND", cls.embedder_backend),
+            embed_model=_s("EMBED_MODEL", cls.embed_model),
             sandbox_runner=_s("SANDBOX_RUNNER", cls.sandbox_runner),
             sandbox_image=_s("SANDBOX_IMAGE", cls.sandbox_image),
             sandbox_memory=_s("SANDBOX_MEMORY", cls.sandbox_memory),

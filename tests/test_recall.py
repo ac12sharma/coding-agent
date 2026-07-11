@@ -44,6 +44,14 @@ def test_recall_zero_when_gold_missing_from_topk():
     assert rc[1] == 0.0  # top hit is adapters.py, not the gold sessions.py
 
 
+def test_get_embedder_selects_backend_without_loading_a_model():
+    from codeagent.config import Config
+    from codeagent.retrieval.dense import get_embedder
+
+    with pytest.raises(ValueError, match="unknown embedder_backend"):
+        get_embedder(Config(embedder_backend="nope"))
+
+
 def test_format_table_marks_best():
     means = {"bm25": {1: 0.5, 5: 0.8}, "hybrid": {1: 0.7, 5: 0.8}}
     table = format_table(means, rows=[{}, {}], ks=(1, 5), methods=["bm25", "hybrid"])

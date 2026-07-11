@@ -12,6 +12,8 @@ from typing import Protocol
 
 import numpy as np
 
+from codeagent.config import Config
+
 
 class Embedder(Protocol):
     dim: int
@@ -68,3 +70,39 @@ class MockEmbedder:
 
     def embed_queries(self, texts):
         return self._encode(list(texts))
+
+
+class FastEmbedEmbedder:
+    """bge-small via fastembed/ONNX — ~200MB footprint, no torch. The $0/8GB-friendly default.
+
+    Same model and query-prefix convention as BGEEmbedder, so recall numbers are comparable.
+    """
+
+    QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
+        from fastembed import TextEmbedding
+
+        self.model = TextEmbedding(model_name=model_name)
+        self.dim = 384  # bge-small-en-v1.5
+
+    def _embed(self, texts: list[str]) -> np.ndarray:
+        vecs = np.asarray(list(self.model.embed(texts)), dtype="float32")
+        norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return vecs / norms
+
+    def embed_passages(self, texts):
+        return self._embed(list(texts))
+
+    def embed_queries(self, texts):
+        return self._embed([self.QUERY_PREFIX + t for t in texts])
+
+
+def get_embedder(config: Config | None = None) -> Embedder:
+    cfg = config or Config.load(dotenv=None)
+    if cfg.embedder_backend == "fastembed":
+        return FastEmbedEmbedder(cfg.embed_model)
+    if cfg.embedder_backend in ("sentence-transformers", "st", "bge"):
+        return BGEEmbedder(cfg.embed_model)
+    raise ValueError(f"unknown embedder_backend {cfg.embedder_backend!r} (fastembed | sentence-transformers)")
