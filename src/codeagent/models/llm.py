@@ -193,6 +193,9 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
+            # long keep_alive: on small-RAM machines the default 5m evicts the model between
+            # attempts, and a cold reload under memory pressure can take minutes
+            "keep_alive": "30m",
             "options": {"temperature": temperature, "num_predict": max_tokens},
         }
         if tools:

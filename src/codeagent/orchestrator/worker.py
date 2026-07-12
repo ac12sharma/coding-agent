@@ -66,8 +66,9 @@ def execute_attempt(payload: dict, cfg: Config, worker_id: str) -> dict:
             raise ValueError(f"unknown attempt kind {payload['kind']!r}")
         client = (MockClient(demo_solution_script()) if payload["client"] == "mock"
                   else GatedClient(get_client(cfg), _gate(cfg)))
+        step_log = (lambda m: print(f"[{worker_id}] {payload['aid']} {m}", flush=True))
         agent = Agent(client, cfg, runner=runner, retriever=retriever,
-                      temperature=payload.get("temperature", 0.0))
+                      temperature=payload.get("temperature", 0.0), log=step_log)
         result = agent.solve(task)
         t = result.trace
         return {**base, "status": "done", "solved": result.solved,
