@@ -26,6 +26,15 @@ demo:  ## prove the sandbox contract (Docker; use RUNNER=local to skip Docker)
 solve-demo:  ## run the agent loop on the demo task with a scripted solve (no Ollama)
 	$(RUN) -m codeagent solve --task demo --mock --runner local
 
+redis-up:  ## start the redis coordination container
+	docker compose up -d redis
+
+orch-demo:  ## best-of-N fan-out on the demo task, local backend, mock client
+	$(RUN) -m codeagent orch run --n 3 --client mock --backend local --workers 2
+
+worker:  ## run a redis-backend worker, e.g. make worker ID=w1
+	$(RUN) -m codeagent worker $(if $(ID),--id $(ID),)
+
 run:  ## run the CLI, e.g. make run ARGS="config"
 	$(RUN) -m codeagent $(ARGS)
 

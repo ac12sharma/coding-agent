@@ -1,0 +1,22 @@
+# Phase 3: the coordination substrate. Workers run as host processes on this 8GB machine
+# (`codeagent worker`) so they share the host venv + Ollama; on bigger machines the same
+# worker runs containerized — uncomment the template below.
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: codeagent-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # worker:
+  #   build: {context: ., dockerfile: Dockerfile.worker}
+  #   deploy: {replicas: 3}
+  #   environment:
+  #     CODEAGENT_REDIS_URL: redis://redis:6379/0
+  #     CODEAGENT_OLLAMA_BASE_URL: http://host.docker.internal:11434
+  #   depends_on: {redis: {condition: service_healthy}}

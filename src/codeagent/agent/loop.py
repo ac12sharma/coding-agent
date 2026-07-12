@@ -29,12 +29,14 @@ class AgentResult:
 
 class Agent:
     def __init__(self, client: LLMClient, config: Config | None = None, runner=None,
-                 log: Callable[[str], None] | None = None, retriever=None):
+                 log: Callable[[str], None] | None = None, retriever=None,
+                 temperature: float = 0.0):
         self.client = client
         self.cfg = config or Config.load()
         self.runner = runner or get_runner(self.cfg.sandbox_runner, self.cfg)
         self._log = log or (lambda *_: None)
         self.retriever = retriever  # upgrades the agent's `search` tool when provided
+        self.temperature = temperature  # >0 for best-of-N attempt diversity
 
     def _assistant_msg(self, resp) -> dict:
         m: dict = {"role": "assistant", "content": resp.text or ""}
@@ -64,7 +66,7 @@ class Agent:
             for step in range(1, self.cfg.max_steps + 1):
                 trace.steps = step
                 resp = self.client.complete(
-                    messages, TOOLS, temperature=0.0, max_tokens=self.cfg.max_tokens)
+                    messages, TOOLS, temperature=self.temperature, max_tokens=self.cfg.max_tokens)
                 recovered = sum(1 for tc in resp.tool_calls if tc.recovered)
                 trace.add_call(LLMCallRecord(
                     step=step, model=resp.model,

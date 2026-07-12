@@ -219,13 +219,45 @@ tests/                     unit tests
 Dockerfile.sandbox         base sandbox image
 ```
 
+## Distributed best-of-N orchestrator (Phase 3)
+
+A thin **custom work queue** (no Celery/RQ — the queue semantics are the point) behind one
+interface with two backends: `MemoryQueue` (in-process, unit-testable) and `RedisQueue`.
+
+- **At-least-once delivery + idempotent attempts**: results are keyed by attempt id
+  (`run/unit/idx`), so a rare double-execution overwrites rather than double-counts.
+- **Crash recovery**: workers heartbeat their lease (TTL key); if a worker dies, the
+  controller's reaper requeues the attempt; after `max_retries` it dead-letters.
+- **Budgets**: per-instance and per-run token caps — over cap, remaining attempts are
+  cancelled via a queue flag that workers check at lease time.
+- **Selection** uses solve-time signals only (self-verify, then fewest steps/tokens); the
+  summary records `oracle_solved` (any attempt) alongside the selected result, so pass@k vs
+  selected is measurable. Attempt 0 runs at temperature 0, the rest at 0.7 for diversity.
+- **Inference gating**: each worker runs one attempt at a time, so on the Redis backend the
+  pool size *is* the inference concurrency; the local backend's threads share a process-wide
+  semaphore (`GatedClient`) so only model calls contend — test runs stay parallel.
+
+```bash
+make orch-demo                                # local backend, mock client, best-of-3
+docker compose up -d redis                    # or a host redis
+codeagent worker --id w1 &                    # start workers (N workers = N-way inference)
+codeagent orch run --backend redis --n 3 --client mock --flush
+codeagent orch run --backend redis --n 3 --instances pylint-dev__pylint-6506  # real instance
+```
+
+**Verified live** (host Redis, mock attempts): killed a worker mid-attempt with `kill -9` —
+its lease expired, the controller logged `requeued expired lease(s)`, and a second worker
+completed the recovered attempt: `requeues=1, cancelled=0, dead=0`, 3/3 done. Queue
+semantics (lease/expiry/dead-letter/heartbeat), budget cancellation, selection, and the
+local end-to-end path are unit-tested without Redis.
+
 ## Roadmap
 
 | Phase | Ships |
 |------|-------|
 | **0 ✅** | sandbox + skeleton |
 | **1 ✅** | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
-| 2 | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
-| 3 | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
+| **2 ✅** | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
+| **3 ✅** | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
 | 4 | Flask API + React dashboard: traces, runs, regression compare |
 | 5 | full Lite run + polish; (stretch) custom PR-mined benchmark |

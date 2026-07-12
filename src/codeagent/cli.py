@@ -184,6 +184,47 @@ def _cmd_retrieval_eval(args) -> int:
     return 0
 
 
+def _cmd_orch_run(args) -> int:
+    from codeagent.orchestrator.controller import format_run
+
+    cfg = Config.load()
+    units = ([u.strip() for u in args.instances.split(",")] if args.instances else ["demo"])
+    kind = "instance" if args.instances else "demo"
+    if args.backend == "local":
+        from codeagent.orchestrator.local import run_local
+
+        run = run_local(units, n=args.n, kind=kind, client=args.client,
+                        workers=args.workers, cfg=cfg, timeout_sec=args.timeout)
+    else:
+        from codeagent.orchestrator.controller import run_best_of_n
+        from codeagent.orchestrator.queue import RedisQueue
+
+        queue = RedisQueue(cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec,
+                           max_retries=cfg.max_attempt_retries)
+        if args.flush:
+            queue.flush()
+        run = run_best_of_n(queue, units, n=args.n, kind=kind, client=args.client,
+                            cfg=cfg, timeout_sec=args.timeout)
+    print(format_run(run))
+    out = run.save(Path("runs") / "orch" / f"{run.run_id}.json")
+    print(f"\nsaved -> {out}")
+    return 0
+
+
+def _cmd_worker(args) -> int:
+    import uuid as _uuid
+
+    from codeagent.orchestrator.queue import RedisQueue
+    from codeagent.orchestrator.worker import Worker
+
+    cfg = Config.load()
+    queue = RedisQueue(cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec,
+                       max_retries=cfg.max_attempt_retries)
+    worker_id = args.id or f"w-{_uuid.uuid4().hex[:6]}"
+    Worker(queue, worker_id, cfg).run_forever()
+    return 0
+
+
 def _cmd_eval_run(args) -> int:
     import time as _time
 
@@ -241,29 +282,15 @@ def _print_result(result) -> None:
 
 
 def _cmd_solve_instance(args, cfg) -> int:
-    from pathlib import Path as _Path
-
-    from codeagent.agent.task import Task, files_from_test_ids
-    from codeagent.eval.harness import evaluate_instance, image_exists
-    from codeagent.retrieval.index import RepoIndex
-    from codeagent.sandbox.envs import build_instance_image, image_tag, spec_for
+    from codeagent.agent.instance import prepare_instance_task
+    from codeagent.eval.harness import evaluate_instance
     from codeagent.sandbox.repocache import RepoCache
     from codeagent.sandbox.swebench import get_instance
 
     inst = get_instance(args.instance, split=args.split)
     cache = RepoCache()
-    checkout = cache.checkout(inst.repo, inst.base_commit)
-    tag = image_tag(inst.instance_id)
-    if not image_exists(tag):
-        build_instance_image(inst, checkout)
-    # Feedback channel (oracle-files demo config): the agent may run the F2P test FILES as they
-    # exist at base_commit — never the gold test_patch. The harness verdict below is unaffected.
-    feedback = files_from_test_ids(inst.fail_to_pass)
-    test_cmd = spec_for(inst.repo).test_cmd.format(tests=" ".join(feedback))
-    idx_dir = _Path(".cache/index") / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
-    retriever = RepoIndex.build_or_load(checkout, idx_dir, embedder=None)  # BM25 on this box
-    task = Task(inst.instance_id, inst.problem_statement, test_cmd,
-                repo_dir=checkout, image=tag)
+    task, retriever = prepare_instance_task(args.instance, cfg, split=args.split)
+    feedback = task.test_cmd
     runner = get_runner("docker", cfg)
     try:
         client = get_client(cfg)
@@ -273,7 +300,7 @@ def _cmd_solve_instance(args, cfg) -> int:
     agent = Agent(client, cfg, runner=runner, log=None if args.quiet else print,
                   retriever=retriever)
     print(f"[solve] instance={inst.instance_id} model={client.model} "
-          f"feedback=oracle-files({', '.join(feedback)})\n")
+          f"feedback=oracle-files [{feedback}]\n")
     result = agent.solve(task)
     _print_result(result)
     if args.save_trace:
@@ -407,6 +434,24 @@ def build_parser() -> argparse.ArgumentParser:
     ec.add_argument("base")
     ec.add_argument("new")
     ec.set_defaults(func=_cmd_eval_compare)
+
+    orc = sub.add_parser("orch", help="distributed best-of-N orchestrator")
+    orcsub = orc.add_subparsers(dest="orch_cmd", required=True)
+    orun = orcsub.add_parser("run", help="fan out N attempts per unit and select the best")
+    orun.add_argument("--n", type=int, default=3)
+    orun.add_argument("--instances", default=None,
+                      help="comma-separated instance ids (default: the demo task)")
+    orun.add_argument("--client", choices=["mock", "ollama"], default="ollama")
+    orun.add_argument("--backend", choices=["local", "redis"], default="local")
+    orun.add_argument("--workers", type=int, default=2, help="local backend: worker threads")
+    orun.add_argument("--timeout", type=float, default=None, help="run timeout (s)")
+    orun.add_argument("--flush", action="store_true",
+                      help="redis backend: clear queue state before the run")
+    orun.set_defaults(func=_cmd_orch_run)
+
+    w = sub.add_parser("worker", help="run a queue worker (redis backend)")
+    w.add_argument("--id", default=None)
+    w.set_defaults(func=_cmd_worker)
 
     return p
 

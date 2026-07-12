@@ -68,6 +68,14 @@ class Config:
     best_of_n: int = 3
     max_steps: int = 40
     no_progress_limit: int = 3  # stop after this many consecutive steps with no usable tool call
+
+    # ---- Orchestrator (Phase 3) ----
+    redis_url: str = "redis://localhost:6379/0"
+    lease_ttl_sec: int = 60  # attempt lease TTL; heartbeats refresh it while a worker is alive
+    heartbeat_sec: int = 15
+    max_attempt_retries: int = 2  # requeues before dead-letter
+    per_instance_token_cap: int = 300_000
+    per_run_token_cap: int = 2_000_000
     max_tokens: int = 4096
     per_attempt_timeout_sec: int = 1200
     inference_concurrency: int = 1  # 8GB M1 fits ~one local model at a time
@@ -93,6 +101,12 @@ class Config:
             best_of_n=_i("BEST_OF_N", cls.best_of_n),
             max_steps=_i("MAX_STEPS", cls.max_steps),
             no_progress_limit=_i("NO_PROGRESS_LIMIT", cls.no_progress_limit),
+            redis_url=_s("REDIS_URL", cls.redis_url),
+            lease_ttl_sec=_i("LEASE_TTL_SEC", cls.lease_ttl_sec),
+            heartbeat_sec=_i("HEARTBEAT_SEC", cls.heartbeat_sec),
+            max_attempt_retries=_i("MAX_ATTEMPT_RETRIES", cls.max_attempt_retries),
+            per_instance_token_cap=_i("PER_INSTANCE_TOKEN_CAP", cls.per_instance_token_cap),
+            per_run_token_cap=_i("PER_RUN_TOKEN_CAP", cls.per_run_token_cap),
             max_tokens=_i("MAX_TOKENS", cls.max_tokens),
             per_attempt_timeout_sec=_i("PER_ATTEMPT_TIMEOUT_SEC", cls.per_attempt_timeout_sec),
             inference_concurrency=_i("INFERENCE_CONCURRENCY", cls.inference_concurrency),
