@@ -50,7 +50,10 @@ class EvalRun:
         p.write_text(json.dumps(self.to_dict(), indent=2) + "\n")
 
     @classmethod
-    def load(cls, path) -> "EvalRun":
-        d = json.loads(Path(path).read_text())
+    def from_dict(cls, d: dict) -> "EvalRun":
         results = [InstanceResult(**r) for r in d["results"]]
         return cls(d["run_id"], d["label"], d["dataset"], d["split"], d["created_at"], results)
+
+    @classmethod
+    def load(cls, path) -> "EvalRun":
+        return cls.from_dict(json.loads(Path(path).read_text()))

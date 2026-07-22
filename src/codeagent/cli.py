@@ -211,6 +211,17 @@ def _cmd_orch_run(args) -> int:
     return 0
 
 
+def _cmd_serve(args) -> int:
+    from codeagent.api.app import create_app
+
+    static = args.static or ("dashboard/dist" if Path("dashboard/dist").is_dir() else None)
+    app = create_app(runs_dir=args.runs_dir, static_dir=static)
+    print(f"dashboard API on http://127.0.0.1:{args.port}  "
+          f"(runs_dir={args.runs_dir}, static={static or 'none'})")
+    app.run(host="127.0.0.1", port=args.port, debug=False)
+    return 0
+
+
 def _cmd_worker(args) -> int:
     import uuid as _uuid
 
@@ -452,6 +463,12 @@ def build_parser() -> argparse.ArgumentParser:
     w = sub.add_parser("worker", help="run a queue worker (redis backend)")
     w.add_argument("--id", default=None)
     w.set_defaults(func=_cmd_worker)
+
+    sv2 = sub.add_parser("serve", help="serve the dashboard API (and built React app if present)")
+    sv2.add_argument("--port", type=int, default=8000)
+    sv2.add_argument("--runs-dir", default="runs", dest="runs_dir")
+    sv2.add_argument("--static", default=None, help="path to the built dashboard (dashboard/dist)")
+    sv2.set_defaults(func=_cmd_serve)
 
     return p
 

@@ -15,6 +15,7 @@ swebench = ["datasets>=2.19"]      # SWE-bench Lite loading
 retrieval = ["fastembed>=0.3", "numpy>=1.24"]  # bge-small via ONNX (light; runs on 8GB)
 retrieval-torch = ["sentence-transformers>=3.0", "numpy>=1.24"]  # heavier torch backend (opt-in)
 orchestrator = ["redis>=5.0"]      # distributed best-of-N queue backend
+dashboard = ["flask>=3.0"]         # read-only API over runs/ for the React dashboard
 anthropic = ["anthropic>=0.40"]    # the one-line frontier-model swap
 dev = ["pytest>=8", "ruff>=0.6"]
 
