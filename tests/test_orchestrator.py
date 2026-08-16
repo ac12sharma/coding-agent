@@ -77,8 +77,16 @@ def test_select_best_prefers_solved_fewest_steps():
 
 
 def test_local_best_of_n_end_to_end_mock():
-    run = run_local(["demo"], n=3, kind="demo", client="mock", workers=2,
-                    cfg=Config(), log=lambda *_: None, timeout_sec=60)
+    run = run_local(
+        ["demo"],
+        n=3,
+        kind="demo",
+        client="mock",
+        workers=2,
+        cfg=Config(),
+        log=lambda *_: None,
+        timeout_sec=60,
+    )
     s = run.summary()
     assert s["selected_solve_rate"] == 1.0
     assert s["oracle_solve_rate"] == 1.0
@@ -120,17 +128,34 @@ def test_budget_cap_cancels_remaining_attempts():
 
     def executor(payload, cfg_, wid):
         time.sleep(0.3)  # let the controller observe result i before attempt i+1 finishes
-        return {"aid": payload["aid"], "unit_id": payload["unit_id"],
-                "attempt_idx": payload["attempt_idx"], "worker_id": wid,
-                "status": "done", "solved": False, "steps": 1,
-                "total_tokens": 500, "cost_usd": 0.0, "wall_time_s": 0.3}  # 500 > cap
+        return {
+            "aid": payload["aid"],
+            "unit_id": payload["unit_id"],
+            "attempt_idx": payload["attempt_idx"],
+            "worker_id": wid,
+            "status": "done",
+            "solved": False,
+            "steps": 1,
+            "total_tokens": 500,
+            "cost_usd": 0.0,
+            "wall_time_s": 0.3,
+        }  # 500 > cap
 
     w = Worker(q, "w1", cfg, executor=executor, log=lambda *_: None)
     t = threading.Thread(target=w.run_forever, daemon=True)
     t.start()
     try:
-        run = run_best_of_n(q, ["u1"], n=3, kind="demo", client="mock", cfg=cfg,
-                            poll_sec=0.05, timeout_sec=30, log=lambda *_: None)
+        run = run_best_of_n(
+            q,
+            ["u1"],
+            n=3,
+            kind="demo",
+            client="mock",
+            cfg=cfg,
+            poll_sec=0.05,
+            timeout_sec=30,
+            log=lambda *_: None,
+        )
     finally:
         w.stop()
     s = run.summary()

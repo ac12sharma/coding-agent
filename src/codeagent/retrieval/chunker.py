@@ -31,7 +31,7 @@ def _fallback_chunks(path: str, source: str, window: int = 50) -> list[Chunk]:
     lines = source.splitlines()
     out = []
     for i in range(0, len(lines), window):
-        seg = lines[i:i + window]
+        seg = lines[i : i + window]
         if any(s.strip() for s in seg):
             out.append(Chunk(path, i + 1, i + len(seg), "block", "<block>", "\n".join(seg)))
     return out
@@ -53,7 +53,9 @@ def chunk_python(path: str, source: str) -> list[Chunk]:
             end = getattr(node, "end_lineno", start) or start
             first_def = start if first_def is None else min(first_def, start)
             kind = "class" if isinstance(node, ast.ClassDef) else "function"
-            chunks.append(Chunk(path, start, end, kind, node.name, "\n".join(lines[start - 1:end])))
+            chunks.append(
+                Chunk(path, start, end, kind, node.name, "\n".join(lines[start - 1 : end]))
+            )
     header_end = (first_def - 1) if first_def else len(lines)
     header = "\n".join(lines[:header_end]).strip()
     if header:

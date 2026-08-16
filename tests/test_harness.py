@@ -34,10 +34,15 @@ def _fixture(tmp_path):
 
 def _eval(repo, patch):
     return evaluate_patch(
-        instance_id="demo-median", repo_dir=repo, patch=patch, test_patch="",
+        instance_id="demo-median",
+        repo_dir=repo,
+        patch=patch,
+        test_patch="",
         test_cmd_template="python -m pytest -q {tests}",
         fail_to_pass=["test_stats.py::test_median_even"],
-        pass_to_pass=["test_stats.py::test_mean"], runner=LocalRunner())
+        pass_to_pass=["test_stats.py::test_mean"],
+        runner=LocalRunner(),
+    )
 
 
 def test_gold_patch_resolves(tmp_path):
@@ -67,10 +72,22 @@ def test_run_record_roundtrip(tmp_path):
 
 
 def test_regression_compare_finds_newly_resolved_and_broken():
-    base = EvalRun("r1", "m1", "d", "test", 1.0, [
-        InstanceResult("a", False, 1), InstanceResult("b", True, 0), InstanceResult("c", True, 0)])
-    new = EvalRun("r2", "m2", "d", "test", 2.0, [
-        InstanceResult("a", True, 0), InstanceResult("b", False, 1), InstanceResult("c", True, 0)])
+    base = EvalRun(
+        "r1",
+        "m1",
+        "d",
+        "test",
+        1.0,
+        [InstanceResult("a", False, 1), InstanceResult("b", True, 0), InstanceResult("c", True, 0)],
+    )
+    new = EvalRun(
+        "r2",
+        "m2",
+        "d",
+        "test",
+        2.0,
+        [InstanceResult("a", True, 0), InstanceResult("b", False, 1), InstanceResult("c", True, 0)],
+    )
     c = compare_runs(base, new)
     assert c["newly_resolved"] == ["a"]
     assert c["newly_broken"] == ["b"]

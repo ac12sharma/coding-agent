@@ -47,21 +47,28 @@ class OrchestratorRun:
         for unit in self.units:
             attempts = self.results.get(unit, [])
             sel = self.selections.get(unit)
-            units.append({
-                "unit_id": unit,
-                "attempts": attempts,
-                "selected_aid": sel["aid"] if sel else None,
-                "selected_solved": bool(sel and sel.get("solved")),
-                "oracle_solved": any(a.get("solved") for a in attempts),
-                "tokens": sum(a.get("total_tokens", 0) for a in attempts),
-            })
+            units.append(
+                {
+                    "unit_id": unit,
+                    "attempts": attempts,
+                    "selected_aid": sel["aid"] if sel else None,
+                    "selected_solved": bool(sel and sel.get("solved")),
+                    "oracle_solved": any(a.get("solved") for a in attempts),
+                    "tokens": sum(a.get("total_tokens", 0) for a in attempts),
+                }
+            )
         return {
-            "run_id": self.run_id, "n": self.n,
-            "selected_solve_rate": (sum(u["selected_solved"] for u in units) / len(units)
-                                    if units else 0.0),
-            "oracle_solve_rate": (sum(u["oracle_solved"] for u in units) / len(units)
-                                  if units else 0.0),
-            "requeues": self.requeues, "cancelled": self.cancelled, "dead": self.dead,
+            "run_id": self.run_id,
+            "n": self.n,
+            "selected_solve_rate": (
+                sum(u["selected_solved"] for u in units) / len(units) if units else 0.0
+            ),
+            "oracle_solve_rate": (
+                sum(u["oracle_solved"] for u in units) / len(units) if units else 0.0
+            ),
+            "requeues": self.requeues,
+            "cancelled": self.cancelled,
+            "dead": self.dead,
             "units": units,
         }
 
@@ -72,10 +79,19 @@ class OrchestratorRun:
         return p
 
 
-def run_best_of_n(queue, units: list[str], *, n: int, kind: str, client: str,
-                  cfg: Config | None = None, run_id: str | None = None,
-                  poll_sec: float = 0.5, timeout_sec: float | None = None,
-                  log=print) -> OrchestratorRun:
+def run_best_of_n(
+    queue,
+    units: list[str],
+    *,
+    n: int,
+    kind: str,
+    client: str,
+    cfg: Config | None = None,
+    run_id: str | None = None,
+    poll_sec: float = 0.5,
+    timeout_sec: float | None = None,
+    log=print,
+) -> OrchestratorRun:
     """Enqueue n attempts per unit, then reap/poll/enforce budgets until all settle."""
     cfg = cfg or Config.load()
     run_id = run_id or time.strftime("orch-%Y%m%d-%H%M%S")
@@ -85,8 +101,9 @@ def run_best_of_n(queue, units: list[str], *, n: int, kind: str, client: str,
         aids[unit] = []
         for i in range(n):
             # temperature 0 for attempt 0 (deterministic best shot), >0 after for diversity
-            payload = make_payload(run_id, unit, i, kind, client,
-                                   temperature=0.0 if i == 0 else 0.7)
+            payload = make_payload(
+                run_id, unit, i, kind, client, temperature=0.0 if i == 0 else 0.7
+            )
             queue.enqueue(payload)
             aids[unit].append(payload["aid"])
     log(f"[controller] {run_id}: enqueued {n} attempt(s) x {len(units)} unit(s)")
@@ -113,8 +130,7 @@ def run_best_of_n(queue, units: list[str], *, n: int, kind: str, client: str,
                 run.cancelled += 1
             run_tokens += res.get("total_tokens", 0)
             unit = res["unit_id"]
-            unit_tokens = sum(settled[a].get("total_tokens", 0)
-                              for a in aids[unit] if a in settled)
+            unit_tokens = sum(settled[a].get("total_tokens", 0) for a in aids[unit] if a in settled)
             if unit_tokens > cfg.per_instance_token_cap and not queue.is_cancelled(unit):
                 log(f"[controller] unit {unit} over token cap ({unit_tokens}) — cancelling rest")
                 queue.cancel(unit)
@@ -140,18 +156,24 @@ def run_best_of_n(queue, units: list[str], *, n: int, kind: str, client: str,
 
 def format_run(run: OrchestratorRun) -> str:
     s = run.summary()
-    out = [f"\nrun {s['run_id']}  (best-of-{s['n']}, {len(s['units'])} unit(s))",
-           f"  selected solve rate: {s['selected_solve_rate']:.2f}   "
-           f"oracle (any attempt): {s['oracle_solve_rate']:.2f}",
-           f"  requeues={s['requeues']}  cancelled={s['cancelled']}  dead={len(s['dead'])}"]
+    out = [
+        f"\nrun {s['run_id']}  (best-of-{s['n']}, {len(s['units'])} unit(s))",
+        f"  selected solve rate: {s['selected_solve_rate']:.2f}   "
+        f"oracle (any attempt): {s['oracle_solve_rate']:.2f}",
+        f"  requeues={s['requeues']}  cancelled={s['cancelled']}  dead={len(s['dead'])}",
+    ]
     for u in s["units"]:
         out.append(f"\n  {u['unit_id']}  tokens={u['tokens']}")
         for a in u["attempts"]:
             mark = "»" if a["aid"] == u["selected_aid"] else " "
             solved = "solved" if a.get("solved") else "unsolved"
-            extra = (f"steps={a.get('steps')} tok={a.get('total_tokens')} "
-                     f"{a.get('wall_time_s', 0)}s" if a["status"] == "done"
-                     else a.get("error", ""))
-            out.append(f"   {mark} #{a['attempt_idx']} [{a.get('worker_id', '?')}] "
-                       f"{a['status']:9s} {solved:8s} {extra}")
+            extra = (
+                f"steps={a.get('steps')} tok={a.get('total_tokens')} {a.get('wall_time_s', 0)}s"
+                if a["status"] == "done"
+                else a.get("error", "")
+            )
+            out.append(
+                f"   {mark} #{a['attempt_idx']} [{a.get('worker_id', '?')}] "
+                f"{a['status']:9s} {solved:8s} {extra}"
+            )
     return "\n".join(out)

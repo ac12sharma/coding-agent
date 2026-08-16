@@ -28,6 +28,5 @@ def prepare_instance_task(instance_id: str, cfg: Config | None = None, split: st
     test_cmd = spec_for(inst.repo).test_cmd.format(tests=" ".join(feedback))
     idx_dir = Path(".cache/index") / f"{inst.repo.replace('/', '__')}@{inst.base_commit[:12]}"
     retriever = RepoIndex.build_or_load(checkout, idx_dir, embedder=None)  # BM25 on this box
-    task = Task(inst.instance_id, inst.problem_statement, test_cmd,
-                repo_dir=checkout, image=tag)
+    task = Task(inst.instance_id, inst.problem_statement, test_cmd, repo_dir=checkout, image=tag)
     return task, retriever

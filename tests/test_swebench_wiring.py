@@ -70,8 +70,12 @@ def fixture_repo(tmp_path):
     repo.mkdir()
 
     def git(*args):
-        subprocess.run(["git", "-C", str(repo), *args], check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["git", "-C", str(repo), *args],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
     git("init", "-q")
     git("config", "user.email", "t@t")
@@ -79,8 +83,9 @@ def fixture_repo(tmp_path):
     (repo / "a.py").write_text("VERSION = 1\n")
     git("add", "-A")
     git("commit", "-q", "-m", "one")
-    sha1 = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
-                          capture_output=True, text=True).stdout.strip()
+    sha1 = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
     (repo / "a.py").write_text("VERSION = 2\n")
     git("add", "-A")
     git("commit", "-q", "-m", "two")

@@ -50,8 +50,12 @@ def execute_attempt(payload: dict, cfg: Config, worker_id: str) -> dict:
     from codeagent.sandbox.runner import get_runner
 
     start = time.monotonic()
-    base = {"aid": payload["aid"], "unit_id": payload["unit_id"],
-            "attempt_idx": payload["attempt_idx"], "worker_id": worker_id}
+    base = {
+        "aid": payload["aid"],
+        "unit_id": payload["unit_id"],
+        "attempt_idx": payload["attempt_idx"],
+        "worker_id": worker_id,
+    }
     try:
         retriever = None
         if payload["kind"] == "demo":
@@ -64,28 +68,55 @@ def execute_attempt(payload: dict, cfg: Config, worker_id: str) -> dict:
             runner = get_runner("docker", cfg)
         else:
             raise ValueError(f"unknown attempt kind {payload['kind']!r}")
-        client = (MockClient(demo_solution_script()) if payload["client"] == "mock"
-                  else GatedClient(get_client(cfg), _gate(cfg)))
-        step_log = (lambda m: print(f"[{worker_id}] {payload['aid']} {m}", flush=True))
-        agent = Agent(client, cfg, runner=runner, retriever=retriever,
-                      temperature=payload.get("temperature", 0.0), log=step_log)
+        client = (
+            MockClient(demo_solution_script())
+            if payload["client"] == "mock"
+            else GatedClient(get_client(cfg), _gate(cfg))
+        )
+
+        def step_log(m):
+            return print(f"[{worker_id}] {payload['aid']} {m}", flush=True)
+
+        agent = Agent(
+            client,
+            cfg,
+            runner=runner,
+            retriever=retriever,
+            temperature=payload.get("temperature", 0.0),
+            log=step_log,
+        )
         result = agent.solve(task)
         t = result.trace
-        return {**base, "status": "done", "solved": result.solved,
-                "stop_reason": result.stop_reason, "steps": t.steps, "patch": result.patch,
-                "prompt_tokens": t.prompt_tokens, "completion_tokens": t.completion_tokens,
-                "total_tokens": t.total_tokens, "cost_usd": t.cost_usd,
-                "recovered_tool_calls": t.recovered_call_count,
-                "wall_time_s": round(time.monotonic() - start, 1)}
+        return {
+            **base,
+            "status": "done",
+            "solved": result.solved,
+            "stop_reason": result.stop_reason,
+            "steps": t.steps,
+            "patch": result.patch,
+            "prompt_tokens": t.prompt_tokens,
+            "completion_tokens": t.completion_tokens,
+            "total_tokens": t.total_tokens,
+            "cost_usd": t.cost_usd,
+            "recovered_tool_calls": t.recovered_call_count,
+            "wall_time_s": round(time.monotonic() - start, 1),
+        }
     except Exception as e:  # attempt failure is a result, not a worker crash
-        return {**base, "status": "error", "solved": False, "error": f"{type(e).__name__}: {e}"[:300],
-                "total_tokens": 0, "cost_usd": 0.0,
-                "wall_time_s": round(time.monotonic() - start, 1)}
+        return {
+            **base,
+            "status": "error",
+            "solved": False,
+            "error": f"{type(e).__name__}: {e}"[:300],
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+            "wall_time_s": round(time.monotonic() - start, 1),
+        }
 
 
 class Worker:
-    def __init__(self, queue, worker_id: str, cfg: Config | None = None,
-                 executor=execute_attempt, log=print):
+    def __init__(
+        self, queue, worker_id: str, cfg: Config | None = None, executor=execute_attempt, log=print
+    ):
         self.q = queue
         self.worker_id = worker_id
         self.cfg = cfg or Config.load()
@@ -103,10 +134,20 @@ class Worker:
     def run_one(self, payload: dict) -> None:
         aid = payload["aid"]
         if self.q.is_cancelled(payload["unit_id"]):
-            self.q.ack(aid, {"aid": aid, "unit_id": payload["unit_id"],
-                             "attempt_idx": payload["attempt_idx"], "worker_id": self.worker_id,
-                             "status": "cancelled", "solved": False,
-                             "total_tokens": 0, "cost_usd": 0.0, "wall_time_s": 0.0})
+            self.q.ack(
+                aid,
+                {
+                    "aid": aid,
+                    "unit_id": payload["unit_id"],
+                    "attempt_idx": payload["attempt_idx"],
+                    "worker_id": self.worker_id,
+                    "status": "cancelled",
+                    "solved": False,
+                    "total_tokens": 0,
+                    "cost_usd": 0.0,
+                    "wall_time_s": 0.0,
+                },
+            )
             self.log(f"[{self.worker_id}] {aid} cancelled (budget)")
             return
         done = threading.Event()

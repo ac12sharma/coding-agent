@@ -14,7 +14,7 @@ class Workspace:
         self.root = Path(root)
 
     @classmethod
-    def from_files(cls, files: dict[str, str]) -> "Workspace":
+    def from_files(cls, files: dict[str, str]) -> Workspace:
         root = Path(tempfile.mkdtemp(prefix="codeagent-ws-"))
         for rel, content in files.items():
             p = root / rel
@@ -25,7 +25,7 @@ class Workspace:
         return ws
 
     @classmethod
-    def from_repo(cls, src: str | Path) -> "Workspace":
+    def from_repo(cls, src: str | Path) -> Workspace:
         """Copy an existing checkout into a throwaway workspace (never mutate the cache
         worktree). .git is excluded — worktree .git is a pointer file — and we re-init so
         diff() is against the pristine base."""
@@ -37,8 +37,11 @@ class Workspace:
 
     def _git(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["git", *args], cwd=self.root, text=True, input=stdin,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            ["git", *args],
+            cwd=self.root,
+            text=True,
+            input=stdin,
+            capture_output=True,
         )
 
     def _git_init(self) -> None:
@@ -51,8 +54,9 @@ class Workspace:
     def list_files(self) -> list[str]:
         return [line for line in self._git("ls-files").stdout.splitlines() if line]
 
-    def read_file(self, path: str, start_line: int | None = None,
-                  end_line: int | None = None) -> str:
+    def read_file(
+        self, path: str, start_line: int | None = None, end_line: int | None = None
+    ) -> str:
         p = self.root / path
         if not p.is_file():
             raise FileNotFoundError(path)

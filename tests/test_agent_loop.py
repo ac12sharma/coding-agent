@@ -41,8 +41,8 @@ def test_agent_stops_early_on_no_progress():
 
 def test_no_progress_counter_resets_on_tool_call():
     """A usable call between empty steps resets the counter — no premature stop."""
-    from codeagent.config import Config
     from codeagent.agent.task import demo_solution_script
+    from codeagent.config import Config
 
     cfg = Config(no_progress_limit=3, max_steps=40)
     script = [
@@ -60,7 +60,13 @@ def test_tool_search_uses_retriever_when_present():
     from codeagent.models.llm import ToolCall
 
     class FakeChunk:
-        path, start_line, end_line, kind, name = "sessions.py", 1, 2, "function", "resolve_redirects"
+        path, start_line, end_line, kind, name = (
+            "sessions.py",
+            1,
+            2,
+            "function",
+            "resolve_redirects",
+        )
         text = "def resolve_redirects(self):\n    keep session headers"
 
     class FakeRetriever:

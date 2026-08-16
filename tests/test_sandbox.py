@@ -37,7 +37,20 @@ def test_local_runner_fail_then_fix(tmp_path):
     assert after.passed == 1
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker not installed")
+def _docker_up() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    import subprocess
+
+    return (
+        subprocess.run(
+            ["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ).returncode
+        == 0
+    )
+
+
+@pytest.mark.skipif(not _docker_up(), reason="docker daemon not available")
 def test_docker_runner_smoke(tmp_path):
     from codeagent.sandbox.runner import DockerRunner
 

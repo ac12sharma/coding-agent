@@ -47,11 +47,13 @@ def create_app(runs_dir: str = "runs", static_dir: str | None = None) -> Flask:
             return {"error": "run not found"}, 404
         if base["kind"] != "eval" or new["kind"] != "eval":
             return {"error": "compare requires two eval runs"}, 400
-        return jsonify(compare_runs(EvalRun.from_dict(base["data"]),
-                                    EvalRun.from_dict(new["data"])))
+        return jsonify(
+            compare_runs(EvalRun.from_dict(base["data"]), EvalRun.from_dict(new["data"]))
+        )
 
     # Serve the built React app (Slice C) when present; API routes take precedence.
     if static_dir and Path(static_dir).is_dir():
+
         @app.get("/", defaults={"path": "index.html"})
         @app.get("/<path:path>")
         def spa(path):

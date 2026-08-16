@@ -24,7 +24,7 @@ class RepoIndex:
         self.embedder = embedder
 
     @classmethod
-    def build(cls, root, embedder=None, chunks=None) -> "RepoIndex":
+    def build(cls, root, embedder=None, chunks=None) -> RepoIndex:
         chunks = chunks if chunks is not None else chunk_repo(root)
         bm25 = BM25([tokenize_code(c.text) for c in chunks])
         embeddings = None
@@ -63,7 +63,7 @@ class RepoIndex:
             np.save(d / "embeddings.npy", self.embeddings)
 
     @classmethod
-    def load(cls, cache_dir, embedder=None) -> "RepoIndex":
+    def load(cls, cache_dir, embedder=None) -> RepoIndex:
         d = Path(cache_dir)
         chunks = [Chunk(**c) for c in json.loads((d / "chunks.json").read_text())]
         emb_file = d / "embeddings.npy"
@@ -72,7 +72,7 @@ class RepoIndex:
         return cls(chunks, bm25, embeddings, embedder)
 
     @classmethod
-    def build_or_load(cls, root, cache_dir, embedder=None) -> "RepoIndex":
+    def build_or_load(cls, root, cache_dir, embedder=None) -> RepoIndex:
         d = Path(cache_dir)
         if (d / "chunks.json").exists():
             idx = cls.load(d, embedder)

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from codeagent.models.llm import LLMResponse, ToolCall
 
-_STATS = '''\
+_STATS = """\
 def mean(values):
     return sum(values) / len(values)
 
@@ -21,9 +21,9 @@ def median(values):
     if n % 2 == 0:
         return (s[mid] + s[mid + 1]) / 2
     return s[mid]
-'''
+"""
 
-_TEST = '''\
+_TEST = """\
 from mathkit.stats import mean, median
 
 
@@ -37,7 +37,7 @@ def test_median_odd():
 
 def test_median_even():
     assert median([1, 2, 3, 4]) == 2.5
-'''
+"""
 
 _PROBLEM = (
     "median() in mathkit/stats.py returns the wrong value for even-length inputs. "
@@ -91,13 +91,28 @@ def demo_task() -> Task:
 
 def demo_solution_script() -> list[LLMResponse]:
     return [
-        LLMResponse("Looking at the failing function.",
-                    [ToolCall("read_file", {"path": "mathkit/stats.py"})], 140, 20, 3.0, "mock"),
-        LLMResponse("Fixing the even-length off-by-one.",
-                    [ToolCall("edit", {"path": "mathkit/stats.py",
-                                       "old_str": _BUG_LINE, "new_str": _FIX_LINE})],
-                    150, 30, 3.0, "mock"),
+        LLMResponse(
+            "Looking at the failing function.",
+            [ToolCall("read_file", {"path": "mathkit/stats.py"})],
+            140,
+            20,
+            3.0,
+            "mock",
+        ),
+        LLMResponse(
+            "Fixing the even-length off-by-one.",
+            [
+                ToolCall(
+                    "edit", {"path": "mathkit/stats.py", "old_str": _BUG_LINE, "new_str": _FIX_LINE}
+                )
+            ],
+            150,
+            30,
+            3.0,
+            "mock",
+        ),
         LLMResponse("Verifying.", [ToolCall("run_tests", {})], 90, 8, 3.0, "mock"),
-        LLMResponse("Done.", [ToolCall("finish", {"notes": "fixed median even case"})],
-                    80, 6, 3.0, "mock"),
+        LLMResponse(
+            "Done.", [ToolCall("finish", {"notes": "fixed median even case"})], 80, 6, 3.0, "mock"
+        ),
     ]

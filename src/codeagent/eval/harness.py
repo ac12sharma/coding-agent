@@ -25,13 +25,29 @@ class InstanceResult:
 
 
 def image_exists(tag: str) -> bool:
-    return subprocess.run(
-        ["docker", "image", "inspect", tag],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    return (
+        subprocess.run(
+            ["docker", "image", "inspect", tag],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    )
 
 
-def evaluate_patch(*, instance_id, repo_dir, patch, test_patch, test_cmd_template,
-                   fail_to_pass, pass_to_pass, runner, image=None, timeout=None) -> InstanceResult:
+def evaluate_patch(
+    *,
+    instance_id,
+    repo_dir,
+    patch,
+    test_patch,
+    test_cmd_template,
+    fail_to_pass,
+    pass_to_pass,
+    runner,
+    image=None,
+    timeout=None,
+) -> InstanceResult:
     test_ids = list(fail_to_pass) + list(pass_to_pass)
     tests = " ".join(shlex.quote(t) for t in test_ids)
     test_cmd = test_cmd_template.format(tests=tests)
@@ -40,17 +56,31 @@ def evaluate_patch(*, instance_id, repo_dir, patch, test_patch, test_cmd_templat
     start = time.monotonic()
     try:
         exec_res, summary = runner.run_tests(
-            repo_dir=repo_dir, test_cmd=test_cmd, patch=full_patch, image=image, timeout=timeout)
+            repo_dir=repo_dir, test_cmd=test_cmd, patch=full_patch, image=image, timeout=timeout
+        )
     except Exception as e:  # patch failed to apply, build/docker error, etc. — not a crash
-        return InstanceResult(instance_id, False, -1, error=f"{type(e).__name__}: {e}"[:300],
-                              duration_s=time.monotonic() - start)
+        return InstanceResult(
+            instance_id,
+            False,
+            -1,
+            error=f"{type(e).__name__}: {e}"[:300],
+            duration_s=time.monotonic() - start,
+        )
     resolved = exec_res.exit_code == 0 and not exec_res.timed_out
-    return InstanceResult(instance_id, resolved, exec_res.exit_code, summary.passed,
-                          summary.failed, summary.errors, round(exec_res.duration_s, 1))
+    return InstanceResult(
+        instance_id,
+        resolved,
+        exec_res.exit_code,
+        summary.passed,
+        summary.failed,
+        summary.errors,
+        round(exec_res.duration_s, 1),
+    )
 
 
-def evaluate_instance(instance, patch, *, runner, cache, config,
-                      log=lambda *_: None, build=True) -> InstanceResult:
+def evaluate_instance(
+    instance, patch, *, runner, cache, config, log=lambda *_: None, build=True
+) -> InstanceResult:
     from codeagent.sandbox.envs import build_instance_image, image_tag, spec_for
     from codeagent.sandbox.runner import DockerRunner
 
@@ -62,7 +92,14 @@ def evaluate_instance(instance, patch, *, runner, cache, config,
             build_instance_image(instance, checkout, log=log)
     spec = spec_for(instance.repo)
     return evaluate_patch(
-        instance_id=instance.instance_id, repo_dir=checkout, patch=patch,
-        test_patch=instance.test_patch, test_cmd_template=spec.test_cmd,
-        fail_to_pass=instance.fail_to_pass, pass_to_pass=instance.pass_to_pass,
-        runner=runner, image=image, timeout=config.sandbox_timeout_sec)
+        instance_id=instance.instance_id,
+        repo_dir=checkout,
+        patch=patch,
+        test_patch=instance.test_patch,
+        test_cmd_template=spec.test_cmd,
+        fail_to_pass=instance.fail_to_pass,
+        pass_to_pass=instance.pass_to_pass,
+        runner=runner,
+        image=image,
+        timeout=config.sandbox_timeout_sec,
+    )

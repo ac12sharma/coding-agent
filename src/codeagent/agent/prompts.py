@@ -40,7 +40,7 @@ of steps.
 
 # Sent when a turn contained no usable tool call — restates the exact expected format.
 NUDGE = (
-    'Your reply contained no usable tool call. Respond with exactly one JSON object, e.g. '
+    "Your reply contained no usable tool call. Respond with exactly one JSON object, e.g. "
     '{"name": "read_file", "arguments": {"path": "mathkit/stats.py"}} — no other text.'
 )
 

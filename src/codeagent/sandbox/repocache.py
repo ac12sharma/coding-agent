@@ -18,8 +18,7 @@ class RepoCacheError(RuntimeError):
 
 
 def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
-    proc = subprocess.run(args, cwd=cwd, text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.run(args, cwd=cwd, text=True, capture_output=True)
     if proc.returncode != 0:
         raise RepoCacheError(f"{' '.join(args)} failed: {proc.stderr.strip()[:500]}")
     return proc

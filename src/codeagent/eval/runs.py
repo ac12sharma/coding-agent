@@ -37,10 +37,14 @@ class EvalRun:
 
     def to_dict(self) -> dict:
         return {
-            "run_id": self.run_id, "label": self.label, "dataset": self.dataset,
-            "split": self.split, "created_at": self.created_at,
+            "run_id": self.run_id,
+            "label": self.label,
+            "dataset": self.dataset,
+            "split": self.split,
+            "created_at": self.created_at,
             "resolve_rate": round(self.resolve_rate, 4),
-            "resolved": self.resolved, "total": self.total,
+            "resolved": self.resolved,
+            "total": self.total,
             "results": [asdict(r) for r in self.results],
         }
 
@@ -50,10 +54,10 @@ class EvalRun:
         p.write_text(json.dumps(self.to_dict(), indent=2) + "\n")
 
     @classmethod
-    def from_dict(cls, d: dict) -> "EvalRun":
+    def from_dict(cls, d: dict) -> EvalRun:
         results = [InstanceResult(**r) for r in d["results"]]
         return cls(d["run_id"], d["label"], d["dataset"], d["split"], d["created_at"], results)
 
     @classmethod
-    def load(cls, path) -> "EvalRun":
+    def load(cls, path) -> EvalRun:
         return cls.from_dict(json.loads(Path(path).read_text()))

@@ -50,7 +50,8 @@ def supported_repos() -> list[str]:
 def spec_for(repo: str) -> RepoSpec:
     if repo not in SPECS:
         raise EnvError(
-            f"no env spec for {repo!r}. Supported repo families: {', '.join(supported_repos())}")
+            f"no env spec for {repo!r}. Supported repo families: {', '.join(supported_repos())}"
+        )
     return SPECS[repo]
 
 
@@ -60,7 +61,7 @@ def image_tag(instance_id: str) -> str:
 
 def dockerfile_for(repo: str) -> str:
     spec = spec_for(repo)
-    apt = " ".join(("git",) + spec.apt)
+    apt = " ".join(("git", *spec.apt))
     extra = f" {spec.extra_pip}" if spec.extra_pip else ""
     return (
         f"FROM python:{spec.python}-slim\n"
@@ -75,8 +76,7 @@ def dockerfile_for(repo: str) -> str:
 DOCKERIGNORE = ".git\n"
 
 
-def build_instance_image(instance, checkout_dir: Path,
-                         log=print) -> str:
+def build_instance_image(instance, checkout_dir: Path, log=print) -> str:
     """Build the per-instance image from a checkout at base_commit. Returns the image tag.
 
     The build (network ON: pip installs the repo) is separate from test runs (network OFF in
@@ -89,7 +89,11 @@ def build_instance_image(instance, checkout_dir: Path,
     log(f"[env] building {tag} (python {spec_for(instance.repo).python}, {instance.repo})")
     proc = subprocess.run(
         ["docker", "build", "-f", "Dockerfile.codeagent", "-t", tag, "."],
-        cwd=checkout_dir, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        cwd=checkout_dir,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     if proc.returncode != 0:
         raise EnvError(f"docker build failed for {tag}:\n{proc.stdout[-2000:]}")
     return tag

@@ -2,7 +2,7 @@ from codeagent.retrieval.hybrid import rrf
 
 
 def test_rrf_rewards_agreement_across_retrievers():
-    bm25 = [2, 0, 1]   # doc 2 ranked first
+    bm25 = [2, 0, 1]  # doc 2 ranked first
     dense = [2, 1, 0]  # doc 2 ranked first too
     ranked = [i for i, _ in rrf([bm25, dense])]
     assert ranked[0] == 2

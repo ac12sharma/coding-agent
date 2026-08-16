@@ -78,14 +78,16 @@ def fetch_lite(split: str = "test") -> int:
     return len(rows)
 
 
-def load_lite(ids: list[str] | None = None, split: str = "test",
-              limit: int | None = None) -> list[Instance]:
+def load_lite(
+    ids: list[str] | None = None, split: str = "test", limit: int | None = None
+) -> list[Instance]:
     """Load instances from the local cache (offline). Run `codeagent bench fetch` first."""
     f = _cache_file(split)
     if not f.exists():
         raise FileNotFoundError(
             f"{f} not found — download the dataset once with: codeagent bench fetch"
-            + (f" --split {split}" if split != "test" else ""))
+            + (f" --split {split}" if split != "test" else "")
+        )
     rows = json.loads(f.read_text())
     idset = set(ids) if ids else None
     out = []
@@ -105,15 +107,15 @@ def get_instance(instance_id: str, split: str = "test") -> Instance:
     return matches[0]
 
 
-def select_subset(n: int = 25, split: str = "test", seed: int = 0,
-                  repos: list[str] | None = None) -> list[str]:
+def select_subset(
+    n: int = 25, split: str = "test", seed: int = 0, repos: list[str] | None = None
+) -> list[str]:
     """Reproducibly sample a dev subset, restricted to repos we have env specs for
     (pass repos=[] to sample across all of Lite)."""
     if repos is None:
         from codeagent.sandbox.envs import supported_repos
 
         repos = supported_repos()
-    pool = sorted(
-        i.instance_id for i in load_lite(split=split) if not repos or i.repo in repos)
+    pool = sorted(i.instance_id for i in load_lite(split=split) if not repos or i.repo in repos)
     rng = random.Random(seed)
     return sorted(rng.sample(pool, min(n, len(pool))))

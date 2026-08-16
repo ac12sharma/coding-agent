@@ -10,8 +10,10 @@ def compare_runs(base: EvalRun, new: EvalRun) -> dict:
     b = {r.instance_id: r.resolved for r in new.results}
     common = sorted(set(a) & set(b))
     return {
-        "base": base.run_id, "new": new.run_id,
-        "base_rate": base.resolve_rate, "new_rate": new.resolve_rate,
+        "base": base.run_id,
+        "new": new.run_id,
+        "base_rate": base.resolve_rate,
+        "new_rate": new.resolve_rate,
         "delta": new.resolve_rate - base.resolve_rate,
         "common": len(common),
         "newly_resolved": [i for i in common if b[i] and not a[i]],
@@ -23,10 +25,12 @@ def compare_runs(base: EvalRun, new: EvalRun) -> dict:
 
 def format_compare(c: dict) -> str:
     nr, nb = c["newly_resolved"], c["newly_broken"]
-    return "\n".join([
-        f"\nregression:  {c['base']}  ->  {c['new']}",
-        f"  resolve rate {c['base_rate']:.2f} -> {c['new_rate']:.2f}  (Δ {c['delta']:+.2f})   "
-        f"{c['common']} shared instance(s)",
-        f"  ✅ newly resolved ({len(nr)}): {', '.join(nr) or '—'}",
-        f"  ❌ newly broken   ({len(nb)}): {', '.join(nb) or '—'}",
-    ])
+    return "\n".join(
+        [
+            f"\nregression:  {c['base']}  ->  {c['new']}",
+            f"  resolve rate {c['base_rate']:.2f} -> {c['new_rate']:.2f}  (Δ {c['delta']:+.2f})   "
+            f"{c['common']} shared instance(s)",
+            f"  ✅ newly resolved ({len(nr)}): {', '.join(nr) or '—'}",
+            f"  ❌ newly broken   ({len(nb)}): {', '.join(nb) or '—'}",
+        ]
+    )

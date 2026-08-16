@@ -37,8 +37,7 @@ def _apply_patch(repo_dir: Path, patch: str) -> None:
         input=patch,
         text=True,
         cwd=repo_dir,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     if proc.returncode != 0:
         raise PatchError(proc.stderr.strip() or "git apply failed")
@@ -77,8 +76,7 @@ class LocalRunner:
     def __init__(self, config: Config | None = None):
         self.config = config or Config.load(dotenv=None)
 
-    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None,
-                  image=None):
+    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None, image=None):
         # `image` is meaningless without Docker — accepted and ignored for interface parity
         timeout = timeout or self.config.sandbox_timeout_sec
         work = _stage_repo(Path(repo_dir), patch)
@@ -91,8 +89,13 @@ class LocalRunner:
             timed_out = False
             try:
                 proc = subprocess.run(
-                    test_cmd, shell=True, cwd=work, text=True, env=env,
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+                    test_cmd,
+                    shell=True,
+                    cwd=work,
+                    text=True,
+                    env=env,
+                    capture_output=True,
+                    timeout=timeout,
                 )
                 code, out, err = proc.returncode, proc.stdout, proc.stderr
             except subprocess.TimeoutExpired as e:
@@ -115,12 +118,13 @@ class DockerRunner:
     def _docker(self, *args, stdin: str | None = None, timeout: int | None = None):
         return subprocess.run(
             ["docker", *args],
-            input=stdin, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+            input=stdin,
+            text=True,
+            capture_output=True,
+            timeout=timeout,
         )
 
-    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None,
-                  image=None):
+    def run_tests(self, *, repo_dir, test_cmd, workdir=None, patch=None, timeout=None, image=None):
         cfg = self.config
         workdir = workdir or cfg.sandbox_workdir
         timeout = timeout or cfg.sandbox_timeout_sec
@@ -128,13 +132,22 @@ class DockerRunner:
         name = f"codeagent-{uuid.uuid4().hex[:12]}"
         try:
             create = self._docker(
-                "create", "--name", name,
-                "--network", cfg.sandbox_network,
-                "--memory", cfg.sandbox_memory,
-                "--cpus", str(cfg.sandbox_cpus),
-                "--pids-limit", "512",
-                "--workdir", workdir,
-                image or cfg.sandbox_image, "sleep", "infinity",
+                "create",
+                "--name",
+                name,
+                "--network",
+                cfg.sandbox_network,
+                "--memory",
+                cfg.sandbox_memory,
+                "--cpus",
+                str(cfg.sandbox_cpus),
+                "--pids-limit",
+                "512",
+                "--workdir",
+                workdir,
+                image or cfg.sandbox_image,
+                "sleep",
+                "infinity",
             )
             if create.returncode != 0:
                 raise RuntimeError(f"docker create failed: {create.stderr.strip()}")
@@ -144,7 +157,11 @@ class DockerRunner:
             timed_out = False
             try:
                 run = self._docker(
-                    "exec", name, "sh", "-lc", f"timeout {int(timeout)} {test_cmd}",
+                    "exec",
+                    name,
+                    "sh",
+                    "-lc",
+                    f"timeout {int(timeout)} {test_cmd}",
                     timeout=timeout + 30,
                 )
                 code, out, err = run.returncode, run.stdout, run.stderr

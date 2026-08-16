@@ -29,5 +29,16 @@ where = ["src"]
 line-length = 100
 src = ["src", "tests"]
 
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E402", "RUF005"]                     # importorskip-then-import; concat in fixtures
+"src/codeagent/agent/prompts.py" = ["E501"]         # prompt text has long example lines
+"src/codeagent/agent/tools.py" = ["E501"]           # tool-description strings
+"src/codeagent/eval/retrieval_eval.py" = ["E501"]   # log/format string
+"src/codeagent/cli.py" = ["RUF001"]                 # "∪" (set union) in --help text
+"src/codeagent/eval/harness.py" = ["RUF002"]        # "∪" (set union) in docstring
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

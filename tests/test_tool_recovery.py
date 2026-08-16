@@ -97,16 +97,23 @@ def test_rejects_json_without_tool_shape():
 
 # --- integration through parse_ollama_response ---
 def test_parse_falls_back_to_recovery():
-    data = {"message": {"content": LIVE_STEP1, "tool_calls": None},
-            "prompt_eval_count": 612, "eval_count": 13}
+    data = {
+        "message": {"content": LIVE_STEP1, "tool_calls": None},
+        "prompt_eval_count": 612,
+        "eval_count": 13,
+    }
     r = parse_ollama_response(data, 1.0, "qwen2.5-coder:3b", NAMES)
     assert len(r.tool_calls) == 1
     assert r.tool_calls[0].name == "list_files" and r.tool_calls[0].recovered
 
 
 def test_parse_prefers_native_tool_calls():
-    data = {"message": {"content": LIVE_STEP2,  # decoy text — native field must win
-                        "tool_calls": [{"function": {"name": "run_tests", "arguments": {}}}]}}
+    data = {
+        "message": {
+            "content": LIVE_STEP2,  # decoy text — native field must win
+            "tool_calls": [{"function": {"name": "run_tests", "arguments": {}}}],
+        }
+    }
     r = parse_ollama_response(data, 1.0, "m", NAMES)
     assert [tc.name for tc in r.tool_calls] == ["run_tests"]
     assert not r.tool_calls[0].recovered

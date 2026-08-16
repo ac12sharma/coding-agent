@@ -29,24 +29,33 @@ def summarize(kind: str, d: dict, run_id: str, created_at: float) -> dict:
         t = d.get("totals", {})
         base["title"] = d.get("task_id", run_id)
         base["metrics"] = {
-            "model": d.get("model"), "solved": d.get("solved"),
-            "stop_reason": d.get("stop_reason"), "steps": d.get("steps"),
-            "total_tokens": t.get("total_tokens"), "tool_calls": t.get("tool_calls"),
+            "model": d.get("model"),
+            "solved": d.get("solved"),
+            "stop_reason": d.get("stop_reason"),
+            "steps": d.get("steps"),
+            "total_tokens": t.get("total_tokens"),
+            "tool_calls": t.get("tool_calls"),
             "recovered_tool_calls": t.get("recovered_tool_calls"),
-            "wall_time_s": t.get("wall_time_s"), "cost_usd": t.get("cost_usd"),
+            "wall_time_s": t.get("wall_time_s"),
+            "cost_usd": t.get("cost_usd"),
         }
     elif kind == "eval":
         base["title"] = d.get("label", run_id)
         base["metrics"] = {
-            "resolve_rate": d.get("resolve_rate"), "resolved": d.get("resolved"),
-            "total": d.get("total"), "dataset": d.get("dataset"),
+            "resolve_rate": d.get("resolve_rate"),
+            "resolved": d.get("resolved"),
+            "total": d.get("total"),
+            "dataset": d.get("dataset"),
         }
     elif kind == "orch":
         base["title"] = d.get("run_id", run_id)
         base["metrics"] = {
-            "n": d.get("n"), "selected_solve_rate": d.get("selected_solve_rate"),
-            "oracle_solve_rate": d.get("oracle_solve_rate"), "requeues": d.get("requeues"),
-            "cancelled": d.get("cancelled"), "dead": len(d.get("dead", [])),
+            "n": d.get("n"),
+            "selected_solve_rate": d.get("selected_solve_rate"),
+            "oracle_solve_rate": d.get("oracle_solve_rate"),
+            "requeues": d.get("requeues"),
+            "cancelled": d.get("cancelled"),
+            "dead": len(d.get("dead", [])),
             "units": len(d.get("units", [])),
         }
     return base
@@ -81,8 +90,12 @@ class RunStore:
                 d = self._load(p)
                 if d is None:
                     return None
-                return {"id": run_id, "kind": classify(d),
-                        "created_at": p.stat().st_mtime, "data": d}
+                return {
+                    "id": run_id,
+                    "kind": classify(d),
+                    "created_at": p.stat().st_mtime,
+                    "data": d,
+                }
         return None
 
     def aggregate(self) -> dict:

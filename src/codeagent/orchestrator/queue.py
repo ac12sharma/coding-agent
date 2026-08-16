@@ -130,8 +130,13 @@ class RedisQueue:
           {p}:done:<aid>, {p}:dead, {p}:cancel:<unit>
     """
 
-    def __init__(self, url: str | None = None, lease_ttl_sec: int = 60, max_retries: int = 2,
-                 prefix: str = PREFIX):
+    def __init__(
+        self,
+        url: str | None = None,
+        lease_ttl_sec: int = 60,
+        max_retries: int = 2,
+        prefix: str = PREFIX,
+    ):
         try:
             import redis
         except ImportError as e:  # pragma: no cover - import guard
@@ -219,10 +224,22 @@ class RedisQueue:
                 break
 
 
-def make_payload(run_id: str, unit_id: str, attempt_idx: int, kind: str, client: str,
-                 temperature: float = 0.0, extra: dict[str, Any] | None = None) -> dict:
+def make_payload(
+    run_id: str,
+    unit_id: str,
+    attempt_idx: int,
+    kind: str,
+    client: str,
+    temperature: float = 0.0,
+    extra: dict[str, Any] | None = None,
+) -> dict:
     return {
         "aid": f"{run_id}/{unit_id}/{attempt_idx}",
-        "run_id": run_id, "unit_id": unit_id, "attempt_idx": attempt_idx,
-        "kind": kind, "client": client, "temperature": temperature, **(extra or {}),
+        "run_id": run_id,
+        "unit_id": unit_id,
+        "attempt_idx": attempt_idx,
+        "kind": kind,
+        "client": client,
+        "temperature": temperature,
+        **(extra or {}),
     }

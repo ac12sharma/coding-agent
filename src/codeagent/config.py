@@ -81,7 +81,7 @@ class Config:
     inference_concurrency: int = 1  # 8GB M1 fits ~one local model at a time
 
     @classmethod
-    def load(cls, dotenv: str | os.PathLike[str] | None = ".env") -> "Config":
+    def load(cls, dotenv: str | os.PathLike[str] | None = ".env") -> Config:
         if dotenv:
             _load_dotenv(Path(dotenv))
         return cls(

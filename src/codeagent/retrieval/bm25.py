@@ -41,7 +41,9 @@ class BM25:
         out = [0.0] * self.N
         for i, counts in enumerate(self.tf):
             dl = self.doc_len[i]
-            denom_norm = self.k1 * (1 - self.b + self.b * dl / self.avgdl) if self.avgdl else self.k1
+            denom_norm = (
+                self.k1 * (1 - self.b + self.b * dl / self.avgdl) if self.avgdl else self.k1
+            )
             s = 0.0
             for t in set(query_tokens):
                 f = counts.get(t)

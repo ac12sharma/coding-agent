@@ -34,8 +34,12 @@ class BGEEmbedder:
 
     def _encode(self, texts: list[str]) -> np.ndarray:
         return self.model.encode(
-            texts, batch_size=self.batch_size, normalize_embeddings=True,
-            convert_to_numpy=True, show_progress_bar=False).astype("float32")
+            texts,
+            batch_size=self.batch_size,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+            show_progress_bar=False,
+        ).astype("float32")
 
     def embed_passages(self, texts):
         return self._encode(list(texts))
@@ -105,4 +109,6 @@ def get_embedder(config: Config | None = None) -> Embedder:
         return FastEmbedEmbedder(cfg.embed_model)
     if cfg.embedder_backend in ("sentence-transformers", "st", "bge"):
         return BGEEmbedder(cfg.embed_model)
-    raise ValueError(f"unknown embedder_backend {cfg.embedder_backend!r} (fastembed | sentence-transformers)")
+    raise ValueError(
+        f"unknown embedder_backend {cfg.embedder_backend!r} (fastembed | sentence-transformers)"
+    )

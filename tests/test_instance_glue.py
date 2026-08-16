@@ -7,9 +7,11 @@ from codeagent.agent.workspace import Workspace
 
 
 def test_files_from_test_ids_dedups_node_ids():
-    ids = ["tests/config/test_config.py::test_a",
-           "tests/config/test_config.py::test_b",
-           "tests/other/test_x.py::test_c"]
+    ids = [
+        "tests/config/test_config.py::test_a",
+        "tests/config/test_config.py::test_b",
+        "tests/other/test_x.py::test_c",
+    ]
     assert files_from_test_ids(ids) == ["tests/config/test_config.py", "tests/other/test_x.py"]
 
 

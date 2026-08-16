@@ -58,7 +58,9 @@ def _cmd_sandbox_demo(args) -> int:
         print(f"   {'FAIL ' + X if not before.ok else 'PASS ' + OK}  {before.summary_line()}")
 
         print("2) apply the one-line fix patch, re-run  -> expect PASS")
-        _, after = runner.run_tests(repo_dir=demo.path, test_cmd=demo.test_cmd, patch=demo.fix_patch)
+        _, after = runner.run_tests(
+            repo_dir=demo.path, test_cmd=demo.test_cmd, patch=demo.fix_patch
+        )
         print(f"   {'PASS ' + OK if after.ok else 'FAIL ' + X}  {after.summary_line()}")
 
     good = (not before.ok) and after.ok
@@ -71,9 +73,7 @@ def _cmd_sandbox_run(args) -> int:
     cfg = Config.load()
     runner = get_runner(args.runner or cfg.sandbox_runner, cfg)
     patch = Path(args.patch).read_text() if args.patch else None
-    exec_res, summary = runner.run_tests(
-        repo_dir=args.repo, test_cmd=args.test_cmd, patch=patch
-    )
+    exec_res, summary = runner.run_tests(repo_dir=args.repo, test_cmd=args.test_cmd, patch=patch)
     print(summary.summary_line())
     if args.verbose:
         print(exec_res.stdout)
@@ -92,8 +92,9 @@ def _cmd_bench_fetch(args) -> int:
 def _cmd_bench_select(args) -> int:
     from codeagent.sandbox.swebench import DATASET, select_subset
 
-    ids = select_subset(n=args.n, split=args.split, seed=args.seed,
-                        repos=[] if args.all_repos else None)
+    ids = select_subset(
+        n=args.n, split=args.split, seed=args.seed, repos=[] if args.all_repos else None
+    )
     BENCH_FILE.parent.mkdir(parents=True, exist_ok=True)
     BENCH_FILE.write_text(
         json.dumps(
@@ -188,23 +189,32 @@ def _cmd_orch_run(args) -> int:
     from codeagent.orchestrator.controller import format_run
 
     cfg = Config.load()
-    units = ([u.strip() for u in args.instances.split(",")] if args.instances else ["demo"])
+    units = [u.strip() for u in args.instances.split(",")] if args.instances else ["demo"]
     kind = "instance" if args.instances else "demo"
     if args.backend == "local":
         from codeagent.orchestrator.local import run_local
 
-        run = run_local(units, n=args.n, kind=kind, client=args.client,
-                        workers=args.workers, cfg=cfg, timeout_sec=args.timeout)
+        run = run_local(
+            units,
+            n=args.n,
+            kind=kind,
+            client=args.client,
+            workers=args.workers,
+            cfg=cfg,
+            timeout_sec=args.timeout,
+        )
     else:
         from codeagent.orchestrator.controller import run_best_of_n
         from codeagent.orchestrator.queue import RedisQueue
 
-        queue = RedisQueue(cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec,
-                           max_retries=cfg.max_attempt_retries)
+        queue = RedisQueue(
+            cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec, max_retries=cfg.max_attempt_retries
+        )
         if args.flush:
             queue.flush()
-        run = run_best_of_n(queue, units, n=args.n, kind=kind, client=args.client,
-                            cfg=cfg, timeout_sec=args.timeout)
+        run = run_best_of_n(
+            queue, units, n=args.n, kind=kind, client=args.client, cfg=cfg, timeout_sec=args.timeout
+        )
     print(format_run(run))
     out = run.save(Path("runs") / "orch" / f"{run.run_id}.json")
     print(f"\nsaved -> {out}")
@@ -216,8 +226,10 @@ def _cmd_serve(args) -> int:
 
     static = args.static or ("dashboard/dist" if Path("dashboard/dist").is_dir() else None)
     app = create_app(runs_dir=args.runs_dir, static_dir=static)
-    print(f"dashboard API on http://127.0.0.1:{args.port}  "
-          f"(runs_dir={args.runs_dir}, static={static or 'none'})")
+    print(
+        f"dashboard API on http://127.0.0.1:{args.port}  "
+        f"(runs_dir={args.runs_dir}, static={static or 'none'})"
+    )
     app.run(host="127.0.0.1", port=args.port, debug=False)
     return 0
 
@@ -229,8 +241,9 @@ def _cmd_worker(args) -> int:
     from codeagent.orchestrator.worker import Worker
 
     cfg = Config.load()
-    queue = RedisQueue(cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec,
-                       max_retries=cfg.max_attempt_retries)
+    queue = RedisQueue(
+        cfg.redis_url, lease_ttl_sec=cfg.lease_ttl_sec, max_retries=cfg.max_attempt_retries
+    )
     worker_id = args.id or f"w-{_uuid.uuid4().hex[:6]}"
     Worker(queue, worker_id, cfg).run_forever()
     return 0
@@ -264,8 +277,10 @@ def _cmd_eval_run(args) -> int:
         print(f"[{n}/{len(ids)}] {iid} (patch={args.patch}) ...")
         res = evaluate_instance(inst, patch, runner=runner, cache=cache, config=cfg, log=print)
         tag = "RESOLVED" if res.resolved else ("ERROR" if res.error else "unresolved")
-        print(f"        {tag}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e  "
-              f"{res.duration_s:.0f}s" + (f"  [{res.error}]" if res.error else ""))
+        print(
+            f"        {tag}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e  "
+            f"{res.duration_s:.0f}s" + (f"  [{res.error}]" if res.error else "")
+        )
         results.append(res)
     run = EvalRun(new_run_id(args.patch), args.patch, DATASET, args.split, _time.time(), results)
     out = Path("runs") / f"{run.run_id}.json"
@@ -285,9 +300,11 @@ def _cmd_eval_compare(args) -> int:
 def _print_result(result) -> None:
     t = result.trace
     print(f"\nsolved={result.solved}  stop={result.stop_reason}  steps={t.steps}")
-    print(f"tokens: {t.prompt_tokens} in / {t.completion_tokens} out   "
-          f"tool_calls={t.tool_call_count} ({t.recovered_call_count} recovered)   "
-          f"cost=${t.cost_usd:.4f}   wall={t.wall_time_s:.1f}s")
+    print(
+        f"tokens: {t.prompt_tokens} in / {t.completion_tokens} out   "
+        f"tool_calls={t.tool_call_count} ({t.recovered_call_count} recovered)   "
+        f"cost=${t.cost_usd:.4f}   wall={t.wall_time_s:.1f}s"
+    )
     print("\n--- patch ---")
     print(result.patch.rstrip() or "(empty)")
 
@@ -308,10 +325,13 @@ def _cmd_solve_instance(args, cfg) -> int:
     except (NotImplementedError, OllamaError) as e:
         print(f"✗ {e}")
         return 2
-    agent = Agent(client, cfg, runner=runner, log=None if args.quiet else print,
-                  retriever=retriever)
-    print(f"[solve] instance={inst.instance_id} model={client.model} "
-          f"feedback=oracle-files [{feedback}]\n")
+    agent = Agent(
+        client, cfg, runner=runner, log=None if args.quiet else print, retriever=retriever
+    )
+    print(
+        f"[solve] instance={inst.instance_id} model={client.model} "
+        f"feedback=oracle-files [{feedback}]\n"
+    )
     result = agent.solve(task)
     _print_result(result)
     if args.save_trace:
@@ -320,8 +340,10 @@ def _cmd_solve_instance(args, cfg) -> int:
     print("\n--- harness verdict (gold test_patch + FAIL_TO_PASS ∪ PASS_TO_PASS) ---")
     res = evaluate_instance(inst, result.patch, runner=runner, cache=cache, config=cfg)
     tag_ = "RESOLVED" if res.resolved else ("ERROR" if res.error else "unresolved")
-    print(f"{tag_}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e"
-          + (f"  [{res.error}]" if res.error else ""))
+    print(
+        f"{tag_}  exit={res.exit_code}  {res.passed}p/{res.failed}f/{res.errors}e"
+        + (f"  [{res.error}]" if res.error else "")
+    )
     return 0 if res.resolved else 1
 
 
@@ -345,8 +367,9 @@ def _cmd_solve(args) -> int:
         except OllamaError as e:
             print(f"✗ {e}")
             return 2
-    agent = Agent(client, cfg, runner=get_runner(runner_name, cfg),
-                  log=None if args.quiet else print)
+    agent = Agent(
+        client, cfg, runner=get_runner(runner_name, cfg), log=None if args.quiet else print
+    )
     print(f"[solve] task={task.task_id} model={client.model} runner={runner_name}\n")
     try:
         result = agent.solve(task)
@@ -361,7 +384,9 @@ def _cmd_solve(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="codeagent", description="$0 autonomous coding agent (Phase 0).")
+    p = argparse.ArgumentParser(
+        prog="codeagent", description="$0 autonomous coding agent (Phase 0)."
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("version").set_defaults(func=_cmd_version)
@@ -389,26 +414,44 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--n", type=int, default=25)
     s.add_argument("--split", default="test")
     s.add_argument("--seed", type=int, default=0)
-    s.add_argument("--all-repos", action="store_true", dest="all_repos",
-                   help="sample across all of Lite, not just repos with env specs")
+    s.add_argument(
+        "--all-repos",
+        action="store_true",
+        dest="all_repos",
+        help="sample across all of Lite, not just repos with env specs",
+    )
     s.set_defaults(func=_cmd_bench_select)
     bsub.add_parser("show", help="list the selected subset").set_defaults(func=_cmd_bench_show)
-    c = bsub.add_parser("checkout", help="materialize an instance: clone-cache + worktree @ base_commit")
+    c = bsub.add_parser(
+        "checkout", help="materialize an instance: clone-cache + worktree @ base_commit"
+    )
     c.add_argument("instance_id")
     c.add_argument("--split", default="test")
-    c.add_argument("--build-env", action="store_true", dest="build_env",
-                   help="also build the per-instance Docker env image")
+    c.add_argument(
+        "--build-env",
+        action="store_true",
+        dest="build_env",
+        help="also build the per-instance Docker env image",
+    )
     c.set_defaults(func=_cmd_bench_checkout)
 
     sv = sub.add_parser("solve", help="run the single-agent loop on a task or real instance")
     sv.add_argument("--task", default="demo", help="task to solve (Phase 1: 'demo')")
-    sv.add_argument("--instance", default=None, metavar="ID",
-                    help="solve a real SWE-bench instance, then score it with the eval harness")
+    sv.add_argument(
+        "--instance",
+        default=None,
+        metavar="ID",
+        help="solve a real SWE-bench instance, then score it with the eval harness",
+    )
     sv.add_argument("--split", default="test")
-    sv.add_argument("--mock", action="store_true",
-                    help="drive the loop with a scripted solution (no Ollama needed)")
-    sv.add_argument("--runner", choices=["docker", "local"], default=None,
-                    help="test runner (default: local)")
+    sv.add_argument(
+        "--mock",
+        action="store_true",
+        help="drive the loop with a scripted solution (no Ollama needed)",
+    )
+    sv.add_argument(
+        "--runner", choices=["docker", "local"], default=None, help="test runner (default: local)"
+    )
     sv.add_argument("--save-trace", default=None, dest="save_trace", metavar="PATH")
     sv.add_argument("-q", "--quiet", action="store_true")
     sv.set_defaults(func=_cmd_solve)
@@ -432,16 +475,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     ev = sub.add_parser("eval", help="resolve-rate eval harness + regression compare")
     evsub = ev.add_subparsers(dest="eval_cmd", required=True)
-    er = evsub.add_parser("run", help="apply patch -> run gold FAIL_TO_PASS/PASS_TO_PASS -> resolve rate")
+    er = evsub.add_parser(
+        "run", help="apply patch -> run gold FAIL_TO_PASS/PASS_TO_PASS -> resolve rate"
+    )
     er.add_argument("--ids", default=None, help="comma-separated ids (default: --repo instances)")
     er.add_argument("--repo", default="psf/requests", help="repo to sample when --ids omitted")
     er.add_argument("--limit", type=int, default=None)
-    er.add_argument("--patch", choices=["gold", "empty"], default="gold",
-                    help="gold = reference fix (should resolve); empty = baseline (should not)")
+    er.add_argument(
+        "--patch",
+        choices=["gold", "empty"],
+        default="gold",
+        help="gold = reference fix (should resolve); empty = baseline (should not)",
+    )
     er.add_argument("--runner", choices=["docker", "local"], default=None)
     er.add_argument("--split", default="test")
     er.set_defaults(func=_cmd_eval_run)
-    ec = evsub.add_parser("compare", help="regression compare two run records (newly resolved/broken)")
+    ec = evsub.add_parser(
+        "compare", help="regression compare two run records (newly resolved/broken)"
+    )
     ec.add_argument("base")
     ec.add_argument("new")
     ec.set_defaults(func=_cmd_eval_compare)
@@ -450,14 +501,16 @@ def build_parser() -> argparse.ArgumentParser:
     orcsub = orc.add_subparsers(dest="orch_cmd", required=True)
     orun = orcsub.add_parser("run", help="fan out N attempts per unit and select the best")
     orun.add_argument("--n", type=int, default=3)
-    orun.add_argument("--instances", default=None,
-                      help="comma-separated instance ids (default: the demo task)")
+    orun.add_argument(
+        "--instances", default=None, help="comma-separated instance ids (default: the demo task)"
+    )
     orun.add_argument("--client", choices=["mock", "ollama"], default="ollama")
     orun.add_argument("--backend", choices=["local", "redis"], default="local")
     orun.add_argument("--workers", type=int, default=2, help="local backend: worker threads")
     orun.add_argument("--timeout", type=float, default=None, help="run timeout (s)")
-    orun.add_argument("--flush", action="store_true",
-                      help="redis backend: clear queue state before the run")
+    orun.add_argument(
+        "--flush", action="store_true", help="redis backend: clear queue state before the run"
+    )
     orun.set_defaults(func=_cmd_orch_run)
 
     w = sub.add_parser("worker", help="run a queue worker (redis backend)")

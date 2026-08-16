@@ -46,8 +46,14 @@ class LLMResponse:
 class LLMClient(Protocol):
     model: str
 
-    def complete(self, messages: list[dict], tools: list[dict] | None = None, *,
-                 temperature: float = 0.0, max_tokens: int = 2048) -> LLMResponse: ...
+    def complete(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 2048,
+    ) -> LLMResponse: ...
 
 
 _FENCE_RE = re.compile(r"```[a-zA-Z]*\n(.*?)```", re.DOTALL)
@@ -139,8 +145,9 @@ def tool_names(tools: list[dict] | None) -> set[str]:
     return names
 
 
-def parse_ollama_response(data: dict, latency_ms: float, model: str,
-                          valid_names: set[str] | None = None) -> LLMResponse:
+def parse_ollama_response(
+    data: dict, latency_ms: float, model: str, valid_names: set[str] | None = None
+) -> LLMResponse:
     """Map an Ollama /api/chat response to an LLMResponse (pure — unit-testable without HTTP).
 
     If the structured tool_calls field is empty and valid_names is given, fall back to
@@ -174,15 +181,17 @@ class OllamaClient:
     """Local model via Ollama's /api/chat. httpx is imported lazily so the rest of the package
     (and the tests/mock demo) run without it installed."""
 
-    def __init__(self, config: Config | None = None, model: str | None = None,
-                 base_url: str | None = None):
+    def __init__(
+        self, config: Config | None = None, model: str | None = None, base_url: str | None = None
+    ):
         cfg = config or Config.load(dotenv=None)
         try:
             import httpx
         except ImportError as e:
             raise OllamaError(
                 "httpx is required for the Ollama client — run `pip install -e .` (httpx is a "
-                "dependency) or `make dev`.") from e
+                "dependency) or `make dev`."
+            ) from e
         self._httpx = httpx
         self.model = model or cfg.agent_model
         self.base_url = (base_url or cfg.ollama_base_url).rstrip("/")
@@ -207,9 +216,12 @@ class OllamaClient:
         except self._httpx.ConnectError as e:
             raise OllamaError(
                 f"could not reach Ollama at {self.base_url} — is it running? Start it with "
-                "`ollama serve` and pull the model.") from e
+                "`ollama serve` and pull the model."
+            ) from e
         except self._httpx.HTTPStatusError as e:
-            raise OllamaError(f"Ollama returned {e.response.status_code}: {e.response.text[:300]}") from e
+            raise OllamaError(
+                f"Ollama returned {e.response.status_code}: {e.response.text[:300]}"
+            ) from e
         latency_ms = (time.monotonic() - start) * 1000
         return parse_ollama_response(r.json(), latency_ms, self.model, tool_names(tools))
 
@@ -236,5 +248,6 @@ def get_client(config: Config | None = None) -> LLMClient:
     if cfg.llm_provider == "anthropic":
         raise NotImplementedError(
             "The Anthropic client is a drop-in for this same LLMClient interface — it gets wired "
-            "when we do a frontier comparison run. Use CODEAGENT_LLM_PROVIDER=ollama for now.")
+            "when we do a frontier comparison run. Use CODEAGENT_LLM_PROVIDER=ollama for now."
+        )
     raise ValueError(f"unknown llm_provider {cfg.llm_provider!r}")
