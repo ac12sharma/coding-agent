@@ -35,6 +35,18 @@ orch-demo:  ## best-of-N fan-out on the demo task, local backend, mock client
 worker:  ## run a redis-backend worker, e.g. make worker ID=w1
 	$(RUN) -m codeagent worker $(if $(ID),--id $(ID),)
 
+serve:  ## serve the API (+ built dashboard if present) on :8000
+	$(RUN) -m codeagent serve
+
+dashboard-install:  ## install the dashboard's npm deps (once)
+	npm --prefix dashboard install
+
+dashboard-build:  ## build the dashboard into dashboard/dist
+	npm --prefix dashboard run build
+
+dashboard-dev:  ## run the dashboard dev server (proxies /api to :8000)
+	npm --prefix dashboard run dev
+
 run:  ## run the CLI, e.g. make run ARGS="config"
 	$(RUN) -m codeagent $(ARGS)
 

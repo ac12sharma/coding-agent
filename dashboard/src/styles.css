@@ -397,7 +397,102 @@ table.runs tbody tr:hover {
   margin-top: 30px;
 }
 
+/* ---- nav + compare ---- */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.nav button:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.nav button.on {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.nav .topbar-meta {
+  margin-left: 8px;
+}
+.bad {
+  color: var(--err);
+}
+.small {
+  font-size: 12px;
+}
+.compare-pickers {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.compare-pickers label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.compare-pickers select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  min-width: 240px;
+}
+.compare-pickers .arrow {
+  color: var(--muted);
+  padding-bottom: 9px;
+}
+.cta {
+  background: var(--accent);
+  color: #06101f;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.cta:hover {
+  filter: brightness(1.08);
+}
+.compare-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 10px;
+}
+
 @media (max-width: 720px) {
+  .compare-cols {
+    grid-template-columns: 1fr;
+  }
   .tiles {
     grid-template-columns: repeat(2, 1fr);
   }

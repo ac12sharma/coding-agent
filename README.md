@@ -16,19 +16,23 @@ so it swaps to a frontier API model (Claude Sonnet) with a **one-line config cha
 model resolves fewer issues than Sonnet would — that trade-off is deliberate and honest; the
 resolve-rate number was never the deliverable, the system around the model is.
 
-## Status: Phase 1 — the agent loop ✅
+## Status: Phases 0–4 complete ✅
 
-What runs today:
+An autonomous coding agent, end to end, at **$0** on a local model:
 
-- The **single-agent loop** — retrieve (search/read) → edit → run tests → iterate — on a local
-  Ollama model (or a scripted mock), emitting a full trace (tokens, latency, tool calls, cost).
-- An **isolated test sandbox** (`DockerRunner`) — no network, capped cpu/mem, wall-clock timeout —
-  plus a Docker-free `LocalRunner` for smoke tests / CI.
-- A tiny fixture proving the sandbox **contract**: run tests → **FAIL**, apply a patch → **PASS**.
-- SWE-bench Lite subset loading + reproducible sampling into `benchmarks/lite_dev.json`.
-- Config, CLI, and unit tests.
+- **Agent loop** — retrieve (BM25 search / read) → edit → run tests → iterate on local Ollama, with a
+  tolerant tool-call parser that recovers a 3B model's near-misses (100% on the live run).
+- **Repo-aware retrieval** — AST chunker + own BM25 + bge-small dense behind a pluggable embedder, RRF
+  hybrid. BM25 recall@k is live; dense/hybrid A/B is pending capable hardware (Colab).
+- **Isolated Docker sandbox** — network-off, capped cpu/mem, wall-clock timeout; per-repo env images.
+- **Eval harness** — apply patch → gold `FAIL_TO_PASS`/`PASS_TO_PASS` → resolve rate; run records +
+  regression compare. A genuine `resolved=True` on a real instance (`pylint-dev__pylint-6506`).
+- **Distributed best-of-N orchestrator** — custom Redis work queue, worker pool, lease/heartbeat crash
+  recovery, token budgets, solve-time-only selection.
+- **React dashboard** — traces, resolve rates, best-of-N, and regression compare over the Flask API.
 
-No repo-aware retrieval, orchestrator, or dashboard yet — those are Phases 2–4 (see Roadmap).
+Two numbers are deferred to a ≥16GB machine / Colab (single commands, both documented): the dense/hybrid
+recall@k A/B, and the real-instance best-of-N pass@1-vs-pass@3.
 
 ## Quickstart
 
@@ -251,6 +255,31 @@ completed the recovered attempt: `requeues=1, cancelled=0, dead=0`, 3/3 done. Qu
 semantics (lease/expiry/dead-letter/heartbeat), budget cancellation, selection, and the
 local end-to-end path are unit-tested without Redis.
 
+## Dashboard (Phase 4)
+
+A React dashboard over the traces and run records, served by the same Flask API.
+
+```bash
+make dashboard-install     # once: npm deps (~15s; no chart libs)
+make dashboard-build       # build -> dashboard/dist
+make serve                 # Flask serves the API + built dashboard on :8000 -> open localhost:8000
+```
+
+Live-reload dev (API + Vite side by side):
+
+```bash
+codeagent serve &          # API on :8000
+make dashboard-dev         # Vite on :5173, proxies /api -> :8000
+```
+
+- **Overview** — KPI tiles (recovered-call rate, tokens, tool calls, cost) + a runs list across
+  traces, eval runs, and best-of-N runs.
+- **Trace detail** — per-step timeline: tool calls, tokens, latency, and recovered-from-text flags.
+- **Best-of-N detail** — per-attempt table with the selected pick + requeues / cancelled / dead.
+- **Compare** — regression between two eval runs: resolve-rate Δ + newly-resolved / newly-broken.
+
+API (read-only over `runs/`): `/api/runs`, `/api/runs/<id>`, `/api/metrics`, `/api/compare`.
+
 ## Roadmap
 
 | Phase | Ships |
@@ -259,5 +288,5 @@ local end-to-end path are unit-tested without Redis.
 | **1 ✅** | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
 | **2 ✅** | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
 | **3 ✅** | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
-| 4 | Flask API + React dashboard: traces, runs, regression compare |
+| **4 ✅** | Flask API + React dashboard: traces, runs, regression compare |
 | 5 | full Lite run + polish; (stretch) custom PR-mined benchmark |

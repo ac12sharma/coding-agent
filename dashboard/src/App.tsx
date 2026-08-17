@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 
 import { api, type Metrics, type RunDetail, type RunSummary } from "./api";
+import { CompareView } from "./components/CompareView";
 import { MetricTiles } from "./components/MetricTiles";
 import { RunDetailView } from "./components/RunDetail";
 import { RunsList } from "./components/RunsList";
 
+type View = { t: "overview" } | { t: "detail"; id: string } | { t: "compare" };
+
 export default function App() {
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<View>({ t: "overview" });
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,21 +25,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!selected) {
+    if (view.t !== "detail") {
       setDetail(null);
       return;
     }
     setDetail(null);
-    api.run(selected).then(setDetail).catch((e) => setError(String(e)));
-  }, [selected]);
+    api
+      .run(view.id)
+      .then(setDetail)
+      .catch((e) => setError(String(e)));
+  }, [view]);
 
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand" onClick={() => setSelected(null)}>
+        <div className="brand" onClick={() => setView({ t: "overview" })}>
           <span className="logo">◆</span> codeagent <span className="sub">dashboard</span>
         </div>
-        <div className="topbar-meta">local · $0 · qwen2.5-coder:3b</div>
+        <nav className="nav">
+          <button className={view.t === "overview" ? "on" : ""} onClick={() => setView({ t: "overview" })}>
+            overview
+          </button>
+          <button className={view.t === "compare" ? "on" : ""} onClick={() => setView({ t: "compare" })}>
+            compare
+          </button>
+          <span className="topbar-meta">local · $0 · qwen2.5-coder:3b</span>
+        </nav>
       </header>
 
       {error && (
@@ -46,17 +60,21 @@ export default function App() {
       )}
 
       <main className="content">
-        {!selected ? (
+        {view.t === "overview" && (
           <>
             {metrics && <MetricTiles m={metrics} />}
             {runs ? (
-              <RunsList runs={runs} onSelect={setSelected} />
+              <RunsList runs={runs} onSelect={(id) => setView({ t: "detail", id })} />
             ) : (
               !error && <div className="loading">loading…</div>
             )}
           </>
-        ) : (
-          <RunDetailView detail={detail} onBack={() => setSelected(null)} />
+        )}
+        {view.t === "compare" && runs && (
+          <CompareView runs={runs} onBack={() => setView({ t: "overview" })} />
+        )}
+        {view.t === "detail" && (
+          <RunDetailView detail={detail} onBack={() => setView({ t: "overview" })} />
         )}
       </main>
 

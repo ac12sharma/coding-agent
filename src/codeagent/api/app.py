@@ -52,13 +52,15 @@ def create_app(runs_dir: str = "runs", static_dir: str | None = None) -> Flask:
         )
 
     # Serve the built React app (Slice C) when present; API routes take precedence.
+    # Resolve to absolute: send_from_directory treats a relative dir as relative to the app's
+    # package path (src/codeagent), not the CWD.
     if static_dir and Path(static_dir).is_dir():
+        static_root = Path(static_dir).resolve()
 
         @app.get("/", defaults={"path": "index.html"})
         @app.get("/<path:path>")
         def spa(path):
-            root = Path(static_dir)
-            target = path if (root / path).is_file() else "index.html"
-            return send_from_directory(root, target)
+            target = path if (static_root / path).is_file() else "index.html"
+            return send_from_directory(static_root, target)
 
     return app
