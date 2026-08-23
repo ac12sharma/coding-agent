@@ -1,6 +1,8 @@
 // Typed client for the Flask dashboard API. Paths are relative so the Vite dev proxy (and the
 // prod same-origin static serve) both just work.
 
+import { mockCompare, mockMetrics, mockRun, mockRuns } from "./mockData";
+
 export type Kind = "trace" | "eval" | "orch" | "unknown";
 
 export interface RunSummary {
@@ -122,10 +124,48 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// ---- offline fallback (demo mode) -----------------------------------------
+// A passive client-side safety net. The real request is always attempted first and, when a live
+// backend answers, behaviour is identical to a bare `get` — same path, same schema. Only if the
+// fetch fails (network error, 404, non-2xx) do we log a soft warning and serve bundled mock data
+// so a static deploy (e.g. Vercel with no Flask backend) still renders populated metrics.
+
+let demoActive = false;
+const demoListeners = new Set<(on: boolean) => void>();
+
+/** Observable so the UI can show a "Demo Mode" indicator only while mock data is being served. */
+export const demoMode = {
+  active: () => demoActive,
+  subscribe(fn: (on: boolean) => void): () => void {
+    demoListeners.add(fn);
+    return () => demoListeners.delete(fn);
+  },
+};
+
+function setDemo(on: boolean) {
+  if (on === demoActive) return;
+  demoActive = on;
+  demoListeners.forEach((fn) => fn(on));
+}
+
+async function getOrMock<T>(path: string, fallback: () => T): Promise<T> {
+  try {
+    const data = await get<T>(path);
+    setDemo(false); // a live answer clears demo mode
+    return data;
+  } catch (err) {
+    console.warn(`[codeagent] backend unreachable (${path}) — serving offline demo data`, err);
+    setDemo(true);
+    return fallback();
+  }
+}
+
 export const api = {
-  runs: () => get<RunSummary[]>("/api/runs"),
-  run: (id: string) => get<RunDetail>(`/api/runs/${id}`),
-  metrics: () => get<Metrics>("/api/metrics"),
+  runs: () => getOrMock<RunSummary[]>("/api/runs", () => mockRuns),
+  run: (id: string) => getOrMock<RunDetail>(`/api/runs/${id}`, () => mockRun(id)),
+  metrics: () => getOrMock<Metrics>("/api/metrics", () => mockMetrics),
   compare: (base: string, next: string) =>
-    get<Record<string, unknown>>(`/api/compare?base=${base}&new=${next}`),
+    getOrMock<Record<string, unknown>>(`/api/compare?base=${base}&new=${next}`, () =>
+      mockCompare(base, next),
+    ),
 };

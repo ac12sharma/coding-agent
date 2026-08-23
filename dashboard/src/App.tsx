@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { api, type Metrics, type RunDetail, type RunSummary } from "./api";
+import { api, demoMode, type Metrics, type RunDetail, type RunSummary } from "./api";
 import { CompareView } from "./components/CompareView";
 import { MetricTiles } from "./components/MetricTiles";
 import { RunDetailView } from "./components/RunDetail";
@@ -14,6 +14,9 @@ export default function App() {
   const [view, setView] = useState<View>({ t: "overview" });
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [demo, setDemo] = useState(demoMode.active());
+
+  useEffect(() => demoMode.subscribe(setDemo), []);
 
   useEffect(() => {
     Promise.all([api.runs(), api.metrics()])
@@ -49,11 +52,16 @@ export default function App() {
           <button className={view.t === "compare" ? "on" : ""} onClick={() => setView({ t: "compare" })}>
             compare
           </button>
+          {demo && (
+            <span className="demo-pill" title="Backend unreachable — showing bundled sample data">
+              <span className="demo-dot" /> Demo Mode
+            </span>
+          )}
           <span className="topbar-meta">local · $0 · qwen2.5-coder:3b</span>
         </nav>
       </header>
 
-      {error && (
+      {error && !demo && (
         <div className="banner error">
           API unreachable ({error}) — is <code>codeagent serve</code> running on :8000?
         </div>

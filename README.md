@@ -280,6 +280,13 @@ make dashboard-dev         # Vite on :5173, proxies /api -> :8000
 
 API (read-only over `runs/`): `/api/runs`, `/api/runs/<id>`, `/api/metrics`, `/api/compare`.
 
+**Demo Mode (offline fallback).** The dashboard is a static bundle, so it can be hosted without a
+backend (e.g. on Vercel). The API client attempts the real endpoint first and, only if it is
+unreachable (network error / 404 / non-2xx), falls back to a bundled sample dataset
+([`dashboard/src/mockData.ts`](dashboard/src/mockData.ts)) that mirrors the API's exact schema. A
+`Demo Mode` pill appears in the top bar while mock data is being served; a live backend clears it
+and behaves identically. Purely a client-side safety net — no app, agent, or API code is involved.
+
 ## Roadmap
 
 | Phase | Ships |
