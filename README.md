@@ -16,7 +16,7 @@ so it swaps to a frontier API model (Claude Sonnet) with a **one-line config cha
 model resolves fewer issues than Sonnet would — that trade-off is deliberate and honest; the
 resolve-rate number was never the deliverable, the system around the model is.
 
-## Status: Phases 0–4 complete ✅
+## Status: Phases 0–4 complete 
 
 An autonomous coding agent, end to end, at **$0** on a local model:
 
@@ -284,9 +284,9 @@ API (read-only over `runs/`): `/api/runs`, `/api/runs/<id>`, `/api/metrics`, `/a
 
 | Phase | Ships |
 |------|-------|
-| **0 ✅** | sandbox + skeleton |
-| **1 ✅** | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
-| **2 ✅** | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
-| **3 ✅** | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
-| **4 ✅** | Flask API + React dashboard: traces, runs, regression compare |
+| **0 ** | sandbox + skeleton |
+| **1 ** | single-agent loop (retrieve→edit→run tests→iterate) on local Ollama |
+| **2 ** | hybrid retrieval + eval harness (resolve rate, localization recall@k) |
+| **3 ** | distributed best-of-N orchestrator (Redis queue, worker pool, caps, recovery) |
+| **4 ** | Flask API + React dashboard: traces, runs, regression compare |
 | 5 | full Lite run + polish; (stretch) custom PR-mined benchmark |
